@@ -13,6 +13,12 @@ const upload = multer({
   limits: { fileSize: config.storage.maxFileSize },
 });
 
+// Helper: read a numeric system_config value
+function getConfigValue(key: string, fallback: number): number {
+  const row = dbGet('SELECT value FROM system_config WHERE key = ?', [key]);
+  return parseInt(row?.value || String(fallback), 10);
+}
+
 // GET /api/files - List user's files
 filesRouter.get('/', authMiddleware, (req: Request, res: Response) => {
   const userFiles = dbAll('SELECT id, name, description, size, mime_type, encrypted_key_algorithm, created_at FROM files WHERE user_id = ? ORDER BY created_at DESC', [req.user!.id]);
@@ -90,9 +96,14 @@ filesRouter.post('/upload', authMiddleware, hasKeyMiddleware, (req, res, next) =
       return res.status(400).json({ error: 'Encrypted key is required' });
     }
 
-    // Check per-user storage limit
-    const storageConfig = dbGet("SELECT value FROM system_config WHERE key = 'default_storage_per_user'");
-    const maxStoragePerUser = parseInt(storageConfig?.value || '1073741824', 10);
+    // Check per-file max size (from system_config DB — admins can change at runtime)
+    const maxFileSize = getConfigValue('max_file_size', config.storage.maxFileSize);
+    if (encryptedData.length > maxFileSize) {
+      return res.status(413).json({ error: 'File exceeds maximum allowed size' });
+    }
+
+    // Check per-user storage limit (from system_config DB)
+    const maxStoragePerUser = getConfigValue('default_storage_per_user', 1073741824);
     const currentTotal = dbGet('SELECT COALESCE(SUM(size), 0) as total FROM files WHERE user_id = ?', [req.user!.id]);
     const currentBytes = currentTotal?.total || 0;
     if (currentBytes + encryptedData.length > maxStoragePerUser) {

@@ -114,13 +114,13 @@ export async function runMigrations() {
     )
   `);
 
-  // Insert default system config
+  // Insert default system config (env vars take precedence, then fall back to hardcoded defaults)
   const insertConfig = db.prepare('INSERT OR IGNORE INTO system_config (key, value) VALUES (?, ?)');
-  insertConfig.run(['max_file_size', '1073741824']);
-  insertConfig.run(['share_code_length', '8']);
-  insertConfig.run(['share_code_expiry_days', '7']);
-  insertConfig.run(['share_code_max_downloads', '5']);
-  insertConfig.run(['default_storage_per_user', '1073741824']);
+  insertConfig.run(['max_file_size', process.env.MAX_FILE_SIZE || '1073741824']);
+  insertConfig.run(['share_code_length', process.env.SHARE_CODE_LENGTH || '8']);
+  insertConfig.run(['share_code_expiry_days', process.env.SHARE_CODE_EXPIRY_DAYS || '7']);
+  insertConfig.run(['share_code_max_downloads', process.env.SHARE_CODE_MAX_DOWNLOADS || '5']);
+  insertConfig.run(['default_storage_per_user', process.env.DEFAULT_STORAGE_PER_USER || '1073741824']);
   insertConfig.free();
 
   saveDb();
