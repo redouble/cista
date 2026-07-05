@@ -47,6 +47,19 @@ export const config = {
     pbkdf2Iterations: 600000,
   },
 
+  // Email (Zeptomail)
+  email: {
+    zeptomailApiKey: process.env.ZEPTOMAIL_API_KEY || '',
+    zeptomailFromEmail: process.env.ZEPTOMAIL_FROM_EMAIL || 'noreply@hanqing.in',
+    zeptomailFromName: process.env.ZEPTOMAIL_FROM_NAME || 'Cista',
+  },
+
+  // Email verification
+  emailVerification: {
+    tokenExpiresInMs: 24 * 60 * 60 * 1000, // 24 hours
+    baseUrl: process.env.BASE_URL || '',
+  },
+
   // Paths
   paths: {
     views: path.join(__dirname, 'views'),

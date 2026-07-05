@@ -55,6 +55,11 @@ pagesRouter.get('/register', optionalAuth, (req: Request, res: Response) => {
   renderWithI18n(res, 'register', { locale: getLocale(req), user: req.user });
 });
 
+// GET /verify-email
+pagesRouter.get('/verify-email', optionalAuth, (req: Request, res: Response) => {
+  renderWithI18n(res, 'verify-email', { locale: getLocale(req), user: req.user });
+});
+
 // GET /forgot-password
 pagesRouter.get('/forgot-password', optionalAuth, (req: Request, res: Response) => {
   renderWithI18n(res, 'forgot-password', { locale: getLocale(req), user: req.user });

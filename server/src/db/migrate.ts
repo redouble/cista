@@ -20,10 +20,26 @@ export async function runMigrations() {
       role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user', 'admin')),
       is_active INTEGER NOT NULL DEFAULT 1,
       locale TEXT DEFAULT 'zh',
+      email_verified INTEGER NOT NULL DEFAULT 0,
+      email_verification_token TEXT DEFAULT '',
+      email_verification_expires TEXT DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )
   `);
+
+  // Migration: add email verification columns to existing users table
+  const pragma = db.exec("PRAGMA table_info('users')");
+  const existingColumns = pragma[0]?.values.map((v: any[]) => v[1] as string) || [];
+  if (!existingColumns.includes('email_verified')) {
+    db.run("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!existingColumns.includes('email_verification_token')) {
+    db.run("ALTER TABLE users ADD COLUMN email_verification_token TEXT DEFAULT ''");
+  }
+  if (!existingColumns.includes('email_verification_expires')) {
+    db.run("ALTER TABLE users ADD COLUMN email_verification_expires TEXT DEFAULT ''");
+  }
 
   db.run(`
     CREATE TABLE IF NOT EXISTS user_keys (

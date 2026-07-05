@@ -1,0 +1,59 @@
+<%- include('partials/header') %>
+
+<div class="max-w-md mx-auto px-4 py-16">
+  <div class="bg-white rounded-xl shadow-sm border p-8 text-center">
+    <div id="verification-status">
+      <div id="loading" class="py-8">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+        <p class="text-gray-600"><%= t('auth.verifying') %></p>
+      </div>
+      <div id="success" class="hidden py-8">
+        <div class="text-5xl mb-4">✅</div>
+        <h2 class="text-2xl font-bold text-green-700 mb-4"><%= t('auth.verify_success') %></h2>
+        <p class="text-gray-600 mb-6"><%= t('auth.verify_success_desc') %></p>
+        <a href="/login" class="inline-block bg-blue-600 text-white py-2.5 px-6 rounded-lg font-medium hover:bg-blue-700 transition">
+          <%= t('auth.login') %>
+        </a>
+      </div>
+      <div id="error" class="hidden py-8">
+        <div class="text-5xl mb-4">❌</div>
+        <h2 class="text-2xl font-bold text-red-700 mb-4"><%= t('auth.verify_failed') %></h2>
+        <p id="error-text" class="text-gray-600 mb-6"></p>
+        <a href="/register" class="inline-block bg-blue-600 text-white py-2.5 px-6 rounded-lg font-medium hover:bg-blue-700 transition">
+          <%= t('auth.register') %>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (async function() {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('token');
+    if (!token) {
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('error').classList.remove('hidden');
+      document.getElementById('error-text').textContent = '<%= t('auth.verify_token_missing') %>';
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/auth/verify-email?token=' + encodeURIComponent(token));
+      const data = await res.json();
+      document.getElementById('loading').classList.add('hidden');
+      if (data.success) {
+        document.getElementById('success').classList.remove('hidden');
+      } else {
+        document.getElementById('error').classList.remove('hidden');
+        document.getElementById('error-text').textContent = data.error || '<%= t('auth.verify_failed') %>';
+      }
+    } catch (err) {
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('error').classList.remove('hidden');
+      document.getElementById('error-text').textContent = '<%= t('common.error') %>';
+    }
+  })();
+</script>
+
+<%- include('partials/footer') %>

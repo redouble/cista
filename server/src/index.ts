@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import cookieParser from 'cookie-parser';
@@ -61,10 +62,14 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
   res.status(500).json({ error: 'Internal server error' });
 });
 
-// Initialize and start
+// Initialize and start (skip listening in test mode)
 async function start() {
   try {
     await runMigrations();
+    if (config.nodeEnv === 'test') {
+      // In test mode, app is used via supertest, no need to listen
+      return;
+    }
     app.listen(config.port, config.host, () => {
       console.log(`🔒 Cista (密匣) server running at http://${config.host}:${config.port}`);
       console.log(`   Environment: ${config.nodeEnv}`);

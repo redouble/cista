@@ -48,8 +48,8 @@ beforeAll(async () => {
     const now = new Date().toISOString();
     const passwordHash = await bcrypt.hash('Admin123!', config.password.bcryptRounds);
     dbRun(
-      'INSERT INTO users (id, email, password_hash, display_name, role, is_active, locale, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [uuidv4(), 'admin@cista.local', passwordHash, 'Admin', 'admin', 1, 'zh', now, now]
+      'INSERT INTO users (id, email, password_hash, display_name, role, is_active, locale, email_verified, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [uuidv4(), 'admin@cista.local', passwordHash, 'Admin', 'admin', 1, 'zh', 1, now, now]
     );
   }
 
@@ -73,8 +73,12 @@ describe('Auth API', () => {
       .send({ email: 'alice@test.com', password: 'AlicePass123' });
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.user.email).toBe('alice@test.com');
-    aliceUserId = res.body.user.id;
+    expect(res.body.message).toBeTruthy();
+    // Manually verify email for test
+    const user = dbGet('SELECT id FROM users WHERE email = ?', ['alice@test.com']);
+    expect(user).toBeTruthy();
+    aliceUserId = user.id;
+    dbRun('UPDATE users SET email_verified = 1, email_verification_token = \'\' WHERE id = ?', [user.id]);
   });
 
   it('should register bob', async () => {
@@ -82,6 +86,11 @@ describe('Auth API', () => {
       .post('/api/auth/register')
       .send({ email: 'bob@test.com', password: 'BobPass123' });
     expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    // Manually verify email for test
+    const user = dbGet('SELECT id FROM users WHERE email = ?', ['bob@test.com']);
+    expect(user).toBeTruthy();
+    dbRun('UPDATE users SET email_verified = 1, email_verification_token = \'\' WHERE id = ?', [user.id]);
   });
 
   it('should reject duplicate email', async () => {
@@ -707,6 +716,9 @@ describe('Cleanup', () => {
     await request(app)
       .post('/api/auth/register')
       .send({ email: 'deleteme@test.com', password: 'DeleteMe123' });
+
+    // Manually verify email for test
+    dbRun('UPDATE users SET email_verified = 1, email_verification_token = \'\' WHERE email = ?', ['deleteme@test.com']);
 
     const loginRes = await request(app)
       .post('/api/auth/login')

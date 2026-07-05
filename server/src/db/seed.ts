@@ -18,8 +18,8 @@ async function seed() {
     const now = new Date().toISOString();
     const passwordHash = await bcrypt.hash(adminPassword, config.password.bcryptRounds);
     dbRun(
-      'INSERT INTO users (id, email, password_hash, display_name, role, is_active, locale, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [uuidv4(), adminEmail.toLowerCase(), passwordHash, 'Admin', 'admin', 1, 'zh', now, now]
+      'INSERT INTO users (id, email, password_hash, display_name, role, is_active, locale, email_verified, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [uuidv4(), adminEmail.toLowerCase(), passwordHash, 'Admin', 'admin', 1, 'zh', 1, now, now]
     );
     console.log(`✅ Admin user created: ${adminEmail} / ${adminPassword}`);
   }

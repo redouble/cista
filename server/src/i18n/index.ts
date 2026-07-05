@@ -62,6 +62,13 @@ const translations: Record<string, Record<string, string>> = {
     'auth.send_reset_link': '发送重置链接',
     'auth.passwords_not_match': '两次密码输入不一致',
     'auth.or': '或',
+    'auth.verify_success': '邮箱验证成功！',
+    'auth.verify_success_desc': '您的邮箱已成功验证。现在可以登录您的账号了。',
+    'auth.verify_failed': '邮箱验证失败',
+    'auth.verify_token_missing': '缺少验证令牌。请检查邮件中的链接。',
+    'auth.verifying': '正在验证您的邮箱...',
+    'auth.check_email': '注册成功！请查收邮件验证您的账号。',
+    'auth.email_not_verified': '请先验证您的邮箱地址后再登录',
 
     // Key management
     'key.generate': '生成密钥对',
@@ -301,6 +308,13 @@ const translations: Record<string, Record<string, string>> = {
     'auth.send_reset_link': 'Send Reset Link',
     'auth.passwords_not_match': 'Passwords do not match',
     'auth.or': 'or',
+    'auth.verify_success': 'Email Verified!',
+    'auth.verify_success_desc': 'Your email has been successfully verified. You can now log in.',
+    'auth.verify_failed': 'Verification Failed',
+    'auth.verify_token_missing': 'Missing verification token. Please check the link in your email.',
+    'auth.verifying': 'Verifying your email...',
+    'auth.check_email': 'Registration successful! Please check your email to verify your account.',
+    'auth.email_not_verified': 'Please verify your email address before logging in',
 
     // Key management
     'key.generate': 'Generate Key Pair',

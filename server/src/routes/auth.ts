@@ -7,6 +7,8 @@ import { config } from '../config.js';
 import { dbRun, dbGet, dbAll } from '../db/index.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { authLimiter } from '../middleware/rateLimit.js';
+import { sendMail, buildVerificationEmailHtml, buildPasswordResetEmailHtml } from '../services/mail.js';
+import { t } from '../i18n/index.js';
 
 export const authRouter = Router();
 
@@ -37,32 +39,73 @@ authRouter.post('/register', async (req: Request, res: Response) => {
 
     const now = new Date().toISOString();
     const userId = uuidv4();
+    const verificationToken = uuidv4();
+    const verificationExpires = new Date(Date.now() + config.emailVerification.tokenExpiresInMs).toISOString();
 
     dbRun(
-      'INSERT INTO users (id, email, password_hash, display_name, role, is_active, locale, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [userId, email, passwordHash, '', 'user', 1, req.cookies?.locale || 'zh', now, now]
+      'INSERT INTO users (id, email, password_hash, display_name, role, is_active, locale, email_verified, email_verification_token, email_verification_expires, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [userId, email, passwordHash, '', 'user', 1, req.cookies?.locale || 'zh', 0, verificationToken, verificationExpires, now, now]
     );
 
-    // Generate JWT
-    const token = jwt.sign(
-      { id: userId, email, role: 'user', displayName: '', locale: req.cookies?.locale || 'zh' },
-      config.jwt.secret,
-      { expiresIn: config.jwt.expiresIn }
-    );
-
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: config.nodeEnv === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+    // Send verification email
+    const verifyLink = `${config.emailVerification.baseUrl}/verify-email?token=${verificationToken}`;
+    const locale = req.cookies?.locale || 'zh';
+    const htmlBody = buildVerificationEmailHtml(verifyLink, locale);
+    const emailSent = await sendMail({
+      to: { address: email },
+      subject: locale === 'en' ? 'Verify your email address - Cista' : '验证您的邮箱地址 - 密匣',
+      htmlBody,
     });
 
-    res.json({ success: true, user: { id: userId, email, role: 'user' } });
+    // Even if email fails to send (dev/misconfigured), log the link for dev convenience
+    if (!emailSent) {
+      console.log(`[Dev] Verification link for ${email}: ${verifyLink}`);
+    }
+
+    res.json({
+      success: true,
+      message: t('auth.check_email', locale),
+      emailSent,
+    });
   } catch (err: any) {
     if (err instanceof z.ZodError) {
       return res.status(400).json({ error: err.errors[0].message });
     }
     console.error('Register error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// GET /api/auth/verify-email?token=xxx
+authRouter.get('/verify-email', (req: Request, res: Response) => {
+  try {
+    const { token } = req.query;
+    if (!token || typeof token !== 'string') {
+      return res.status(400).json({ error: 'Verification token is required' });
+    }
+
+    const user = dbGet('SELECT id, email, email_verified, email_verification_expires FROM users WHERE email_verification_token = ?', [token]);
+    if (!user) {
+      return res.status(400).json({ error: 'Invalid or expired verification token' });
+    }
+
+    if (user.email_verified) {
+      return res.json({ success: true, message: 'Email already verified. Please log in.' });
+    }
+
+    if (new Date(user.email_verification_expires) < new Date()) {
+      return res.status(400).json({ error: 'Verification token has expired. Please register again.' });
+    }
+
+    const now = new Date().toISOString();
+    dbRun(
+      'UPDATE users SET email_verified = 1, email_verification_token = \'\', email_verification_expires = \'\', updated_at = ? WHERE id = ?',
+      [now, user.id]
+    );
+
+    res.json({ success: true, message: 'Email verified successfully! You can now log in.' });
+  } catch (err) {
+    console.error('Verify email error:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -80,6 +123,10 @@ authRouter.post('/login', authLimiter, async (req: Request, res: Response) => {
 
     if (!user.is_active) {
       return res.status(401).json({ error: 'Account is disabled' });
+    }
+
+    if (!user.email_verified) {
+      return res.status(401).json({ error: t('auth.email_not_verified', user.locale || 'zh') });
     }
 
     const valid = await bcrypt.compare(data.password, user.password_hash);
@@ -163,7 +210,8 @@ authRouter.post('/forgot-password', async (req: Request, res: Response) => {
     const { email } = req.body;
     if (!email) return res.status(400).json({ error: 'Email is required' });
 
-    const user = dbGet('SELECT id FROM users WHERE email = ?', [email.toLowerCase()]);
+    const user = dbGet('SELECT id, locale FROM users WHERE email = ?', [email.toLowerCase()]);
+    const locale = (user?.locale || req.cookies?.locale || 'zh') as string;
 
     if (user) {
       const token = uuidv4();
@@ -175,10 +223,15 @@ authRouter.post('/forgot-password', async (req: Request, res: Response) => {
       );
 
       const resetLink = `${req.protocol}://${req.get('host')}/reset-password?token=${token}`;
-      console.log(`Password reset link: ${resetLink}`);
+      const htmlBody = buildPasswordResetEmailHtml(resetLink, locale);
+      await sendMail({
+        to: { address: email.toLowerCase() },
+        subject: locale === 'en' ? 'Reset your password - Cista' : '重置您的密码 - 密匣',
+        htmlBody,
+      });
     }
 
-    res.json({ success: true, message: 'If the email exists, a reset link has been sent.' });
+    res.json({ success: true, message: t('auth.reset_link_sent', locale) });
   } catch (err) {
     console.error('Forgot password error:', err);
     res.status(500).json({ error: 'Internal server error' });
