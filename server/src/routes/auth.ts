@@ -180,13 +180,15 @@ authRouter.get('/me', authMiddleware, (req: Request, res: Response) => {
 authRouter.get('/storage', authMiddleware, (req: Request, res: Response) => {
   const storageConfig = dbGet("SELECT value FROM system_config WHERE key = 'default_storage_per_user'");
   const limitBytes = parseInt(storageConfig?.value || '1073741824', 10);
+  const maxFileSizeConfig = dbGet("SELECT value FROM system_config WHERE key = 'max_file_size'");
+  const fileMaxSize = parseInt(maxFileSizeConfig?.value || String(config.storage.maxFileSize), 10);
   const usedResult = dbGet('SELECT COALESCE(SUM(size), 0) as total FROM files WHERE user_id = ?', [req.user!.id]);
   const usedBytes = usedResult?.total || 0;
 
   res.json({
     usedBytes,
     limitBytes,
-    fileMaxSize: config.storage.maxFileSize,
+    fileMaxSize,
   });
 });
 
