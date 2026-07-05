@@ -29,7 +29,7 @@
 
 <script>
   document.addEventListener('htmx:afterRequest', function(evt) {
-    if (evt.detail.successful && evt.detail.xhr.responseURL?.includes('/api/auth/login')) {
+    if (evt.detail.xhr.responseURL?.includes('/api/auth/login')) {
       const resp = JSON.parse(evt.detail.xhr.response);
       if (resp.success) {
         window.location.href = '/dashboard';

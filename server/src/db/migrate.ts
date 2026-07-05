@@ -31,7 +31,8 @@ export async function runMigrations() {
   // Migration: add email verification columns to existing users table
   const pragma = db.exec("PRAGMA table_info('users')");
   const existingColumns = pragma[0]?.values.map((v: any[]) => v[1] as string) || [];
-  if (!existingColumns.includes('email_verified')) {
+  const columnJustAdded = !existingColumns.includes('email_verified');
+  if (columnJustAdded) {
     db.run("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0");
   }
   if (!existingColumns.includes('email_verification_token')) {
@@ -39,6 +40,14 @@ export async function runMigrations() {
   }
   if (!existingColumns.includes('email_verification_expires')) {
     db.run("ALTER TABLE users ADD COLUMN email_verification_expires TEXT DEFAULT ''");
+  }
+  // Auto-verify existing users who were created before email verification feature
+  if (columnJustAdded) {
+    const count = db.exec("SELECT COUNT(*) as cnt FROM users WHERE email_verified = 0")[0]?.values[0]?.[0] || 0;
+    if (count > 0) {
+      db.run("UPDATE users SET email_verified = 1 WHERE email_verified = 0");
+      console.log(`  → Auto-verified ${count} existing user(s)`);
+    }
   }
 
   db.run(`
