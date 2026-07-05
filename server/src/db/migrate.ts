@@ -120,6 +120,7 @@ export async function runMigrations() {
   insertConfig.run(['share_code_length', '8']);
   insertConfig.run(['share_code_expiry_days', '7']);
   insertConfig.run(['share_code_max_downloads', '5']);
+  insertConfig.run(['default_storage_per_user', '1073741824']);
   insertConfig.free();
 
   saveDb();

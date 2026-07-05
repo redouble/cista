@@ -68,7 +68,7 @@ adminRouter.get('/config', (req: Request, res: Response) => {
 // PUT /api/admin/config
 adminRouter.put('/config', (req: Request, res: Response) => {
   const updates = req.body;
-  const allowedKeys = ['max_file_size', 'share_code_length', 'share_code_expiry_days', 'share_code_max_downloads'];
+  const allowedKeys = ['max_file_size', 'share_code_length', 'share_code_expiry_days', 'share_code_max_downloads', 'default_storage_per_user'];
 
   for (const [key, value] of Object.entries(updates)) {
     if (allowedKeys.includes(key)) {

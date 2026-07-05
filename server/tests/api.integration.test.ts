@@ -614,13 +614,14 @@ describe('Admin API', () => {
     expect(res.status).toBe(200);
     expect(res.body.config).toBeDefined();
     expect(res.body.config.max_file_size).toBeTruthy();
+    expect(res.body.config.default_storage_per_user).toBe('1073741824');
   });
 
   it('PUT /api/admin/config should update system config', async () => {
     const res = await request(app)
       .put('/api/admin/config')
       .set('Cookie', adminCookies)
-      .send({ max_file_size: '524288000', share_code_length: '6' });
+      .send({ max_file_size: '524288000', share_code_length: '6', default_storage_per_user: '2097152' });
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
@@ -630,6 +631,27 @@ describe('Admin API', () => {
       .set('Cookie', adminCookies);
     expect(configRes.body.config.max_file_size).toBe('524288000');
     expect(configRes.body.config.share_code_length).toBe('6');
+  });
+
+  it('should reject upload when exceeding per-user storage limit', async () => {
+    // Set a very low limit for bob
+    await request(app)
+      .put('/api/admin/config')
+      .set('Cookie', adminCookies)
+      .send({ default_storage_per_user: '10' });
+
+    const res = await request(app)
+      .post('/api/files/upload')
+      .set('Cookie', bobCookies)
+      .field('encryptedKey', Buffer.from('key-data').toString('base64'))
+      .attach('file', Buffer.from('this is more than 10 bytes of data'), 'big-file.txt');
+    expect(res.status).toBe(413);
+
+    // Restore storage limit for remaining tests
+    await request(app)
+      .put('/api/admin/config')
+      .set('Cookie', adminCookies)
+      .send({ default_storage_per_user: '2097152' });
   });
 
   it('should toggle user active status', async () => {

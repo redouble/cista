@@ -90,6 +90,15 @@ filesRouter.post('/upload', authMiddleware, hasKeyMiddleware, (req, res, next) =
       return res.status(400).json({ error: 'Encrypted key is required' });
     }
 
+    // Check per-user storage limit
+    const storageConfig = dbGet("SELECT value FROM system_config WHERE key = 'default_storage_per_user'");
+    const maxStoragePerUser = parseInt(storageConfig?.value || '1073741824', 10);
+    const currentTotal = dbGet('SELECT COALESCE(SUM(size), 0) as total FROM files WHERE user_id = ?', [req.user!.id]);
+    const currentBytes = currentTotal?.total || 0;
+    if (currentBytes + encryptedData.length > maxStoragePerUser) {
+      return res.status(413).json({ error: 'Storage limit exceeded. Please delete some files before uploading.' });
+    }
+
     const encryptedKeyBuffer = Buffer.from(encryptedKey, 'base64');
 
     // Store the file
