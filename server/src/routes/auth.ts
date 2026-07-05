@@ -176,6 +176,20 @@ authRouter.get('/me', authMiddleware, (req: Request, res: Response) => {
   });
 });
 
+// GET /api/auth/storage - Get current user's storage usage and limits
+authRouter.get('/storage', authMiddleware, (req: Request, res: Response) => {
+  const storageConfig = dbGet("SELECT value FROM system_config WHERE key = 'default_storage_per_user'");
+  const limitBytes = parseInt(storageConfig?.value || '1073741824', 10);
+  const usedResult = dbGet('SELECT COALESCE(SUM(size), 0) as total FROM files WHERE user_id = ?', [req.user!.id]);
+  const usedBytes = usedResult?.total || 0;
+
+  res.json({
+    usedBytes,
+    limitBytes,
+    fileMaxSize: config.storage.maxFileSize,
+  });
+});
+
 // POST /api/auth/change-password
 authRouter.post('/change-password', authMiddleware, async (req: Request, res: Response) => {
   try {

@@ -6,12 +6,38 @@
     <a href="/files/upload" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition">+ <%= t('nav.upload') %></a>
   </div>
 
+  <!-- Storage usage bar -->
+  <div id="storage-bar" class="bg-white border rounded-xl p-4 mb-6 hidden">
+    <div class="flex justify-between text-sm mb-1">
+      <span class="text-gray-600"><%= t('file.storage_used_label') %></span>
+      <span id="storage-text" class="text-gray-700 font-medium"></span>
+    </div>
+    <div class="w-full bg-gray-200 rounded-full h-2.5">
+      <div id="storage-progress" class="bg-blue-500 h-2.5 rounded-full transition-all" style="width: 0%"></div>
+    </div>
+  </div>
+
   <div id="file-list" class="space-y-3">
     <div class="text-center py-12 text-gray-500"><%= t('common.loading') %></div>
   </div>
 </div>
 
 <script>
+  async function loadStorage() {
+    try {
+      const res = await fetch('/api/auth/storage');
+      const data = await res.json();
+      const pct = data.limitBytes > 0 ? Math.min(100, (data.usedBytes / data.limitBytes) * 100) : 0;
+      document.getElementById('storage-bar').classList.remove('hidden');
+      document.getElementById('storage-text').textContent = '<%= t('file.storage_of').replace(/'/g, "\\'") %>'
+        .replace('{used}', formatSize(data.usedBytes))
+        .replace('{total}', formatSize(data.limitBytes));
+      document.getElementById('storage-progress').style.width = pct + '%';
+      if (pct > 90) document.getElementById('storage-progress').classList.replace('bg-blue-500', 'bg-red-500');
+      else if (pct > 75) document.getElementById('storage-progress').classList.replace('bg-blue-500', 'bg-yellow-500');
+    } catch (e) { /* storage bar hidden on error */ }
+  }
+
   async function loadFiles() {
     try {
       const res = await fetch('/api/files');
@@ -67,6 +93,7 @@
     }
   }
 
+  loadStorage();
   loadFiles();
 </script>
 

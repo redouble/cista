@@ -157,6 +157,9 @@ const translations: Record<string, Record<string, string>> = {
     'file.encrypting_key': '正在加密文件密钥...',
 
     'file.description_placeholder': '可选描述',
+    'file.max_size_hint': '单个文件最大 {size}',
+    'file.storage_used_label': '已使用存储',
+    'file.storage_of': '已使用 {used} / {total}',
     'file.no_public_key': '未找到公钥，请先生成密钥对。',
 
     // Share codes
@@ -210,6 +213,7 @@ const translations: Record<string, Record<string, string>> = {
     'admin.share_code_expiry': '分享码默认有效期（天）',
     'admin.share_code_max_downloads': '分享码默认最大下载次数',
     'admin.default_storage': '每个用户默认存储空间（字节）',
+    'admin.storage_per_user_hint': '每个用户 {size}',
     'admin.save_config': '保存配置',
     'admin.config_saved': '配置已保存！',
     'admin.no_users': '暂无用户',
@@ -404,6 +408,9 @@ const translations: Record<string, Record<string, string>> = {
     'file.encrypting_key': 'Encrypting file key...',
 
     'file.description_placeholder': 'Optional description',
+    'file.max_size_hint': 'Max file size: {size}',
+    'file.storage_used_label': 'Storage Used',
+    'file.storage_of': 'Used {used} / {total}',
     'file.no_public_key': 'No public key available. Please generate a key pair first.',
 
     // Share codes
@@ -457,6 +464,7 @@ const translations: Record<string, Record<string, string>> = {
     'admin.share_code_expiry': 'Default Expiry (days)',
     'admin.share_code_max_downloads': 'Default Max Downloads',
     'admin.default_storage': 'Default Storage Per User (bytes)',
+    'admin.storage_per_user_hint': '{size} per user',
     'admin.save_config': 'Save Config',
     'admin.config_saved': 'Configuration saved!',
     'admin.no_users': 'No users',

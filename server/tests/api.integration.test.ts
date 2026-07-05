@@ -169,6 +169,17 @@ describe('Auth API', () => {
     expect(res.status).toBe(401);
   });
 
+  it('GET /api/auth/storage should return usage info', async () => {
+    const res = await request(app)
+      .get('/api/auth/storage')
+      .set('Cookie', aliceCookies);
+    expect(res.status).toBe(200);
+    expect(typeof res.body.usedBytes).toBe('number');
+    expect(typeof res.body.limitBytes).toBe('number');
+    expect(res.body.limitBytes).toBeGreaterThan(0);
+    expect(typeof res.body.fileMaxSize).toBe('number');
+  });
+
   it('should change password and login with new one', async () => {
     const res = await request(app)
       .post('/api/auth/change-password')

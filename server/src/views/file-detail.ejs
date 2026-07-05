@@ -41,16 +41,16 @@
           <code class="font-mono font-bold text-lg"><%= sc.code %></code>
           <p class="text-xs text-gray-500">
             <%= sc.shareType === 'registered' ? t('share.registered') : t('share.unregistered') %> ·
-            <%= sc.downloadCount %>/<%= sc.maxDownloads %> downloads
-            <% if (sc.expiresAt) { %> · Expires: <%= new Date(sc.expiresAt).toLocaleDateString() %><% } %>
+            <%= sc.downloadCount %>/<%= sc.maxDownloads %> <%= t('share.downloads_count') %>
+            <% if (sc.expiresAt) { %> · <%= t('share.expires') %>: <%= new Date(sc.expiresAt).toLocaleDateString() %><% } %>
           </p>
         </div>
         <div class="flex gap-2">
-          <button onclick="copyToClipboard('<%= sc.code %>')" class="text-blue-600 text-sm hover:underline">Copy</button>
+          <button onclick="copyToClipboard('<%= sc.code %>')" class="text-blue-600 text-sm hover:underline"><%= t('common.copy') %></button>
           <% if (sc.isActive) { %>
           <button onclick="revokeShare('<%= sc.id %>')" class="text-red-600 text-sm hover:underline"><%= t('share.revoke') %></button>
           <% } else { %>
-          <span class="text-gray-400 text-sm">Revoked</span>
+          <span class="text-gray-400 text-sm"><%= t('share.revoked') %></span>
           <% } %>
         </div>
       </div>
@@ -113,7 +113,7 @@
     <div id="share-result" class="hidden mt-4 p-3 bg-green-50 border border-green-200 rounded-lg text-center">
       <p class="text-green-800 font-medium">Share Code Generated!</p>
       <code id="generated-code" class="text-2xl font-mono font-bold block mt-2"></code>
-      <button onclick="copyToClipboard(document.getElementById('generated-code').textContent)" class="text-blue-600 text-sm mt-2 hover:underline">Copy Code</button>
+      <button onclick="copyToClipboard(document.getElementById('generated-code').textContent)" class="text-blue-600 text-sm mt-2 hover:underline"><%= t('share.copy_code') %></button>
     </div>
   </div>
 </div>
