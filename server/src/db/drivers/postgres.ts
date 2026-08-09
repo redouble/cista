@@ -70,14 +70,14 @@ export class PostgresDriver implements DataAccess {
 		if (this.schema) {
 			const client = await this.pool.connect();
 			try {
-				await client.query(`CREATE SCHEMA IF NOT EXISTS ${quoteIdent(this.schema)}`);
+				await client.query(
+					`CREATE SCHEMA IF NOT EXISTS ${quoteIdent(this.schema)}`,
+				);
 			} finally {
 				client.release();
 			}
 		}
 	}
-
-
 
 	async close(): Promise<void> {
 		if (this.pool) {
@@ -279,7 +279,7 @@ export class PostgresDriver implements DataAccess {
 	         FOR r IN (SELECT tablename FROM pg_tables WHERE schemaname = current_schema()) LOOP
 	           EXECUTE 'DROP TABLE IF EXISTS ' || quote_ident(r.tablename) || ' CASCADE';
 	         END LOOP;
-	       END $$;`
+	       END $$;`,
 		);
 	}
 

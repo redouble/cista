@@ -11,25 +11,26 @@
  * 用法：
  *   TEST_DB=postgres npx vitest run
  */
-import { config } from '../../src/config.js';
-import { initDb, resetDb, getDb } from '../../src/db/index.js';
-import { runMigrations } from '../../src/db/migrate.js';
-import fs from 'fs';
-import path from 'path';
+import { config } from "../../src/config.js";
+import { initDb, resetDb, getDb } from "../../src/db/index.js";
+import { runMigrations } from "../../src/db/migrate.js";
+import fs from "fs";
+import path from "path";
 
-export const USE_POSTGRES = process.env.TEST_DB === 'postgres';
+export const USE_POSTGRES = process.env.TEST_DB === "postgres";
 export const TEST_PG_URL =
-  process.env.TEST_DATABASE_URL || 'postgres://postgres@localhost:5432/cista_test';
+	process.env.TEST_DATABASE_URL ||
+	"postgres://postgres@localhost:5432/cista_test";
 
 /** 从 db 文件名生成合法 PG schema 名（如 integration-test.db → integration_test） */
 function schemaNameFromDbFile(dbFileName: string): string {
-  return dbFileName.replace(/\.db$/, '').replace(/[^A-Za-z0-9_]/g, '_');
+	return dbFileName.replace(/\.db$/, "").replace(/[^A-Za-z0-9_]/g, "_");
 }
 
 /** 构造带 search_path 的连接字符串（每个测试文件独立 schema） */
 function pgUrlForSchema(schema: string): string {
-  const base = TEST_PG_URL.split('?')[0];
-  return `${base}?options=--search_path%3D${encodeURIComponent(schema)}`;
+	const base = TEST_PG_URL.split("?")[0];
+	return `${base}?options=--search_path%3D${encodeURIComponent(schema)}`;
 }
 
 /**
@@ -39,47 +40,52 @@ function pgUrlForSchema(schema: string): string {
  * @returns 存储目录绝对路径（teardown 时清理用）
  */
 export async function setupTestDb(
-  dbFileName = 'test.db',
-  storageDirName = 'test-files'
+	dbFileName = "test.db",
+	storageDirName = "test-files",
 ): Promise<{ storagePath: string; dbPath: string }> {
-  // 先关闭可能存在的旧连接，避免文件被占用
-  await resetDb();
+	// 先关闭可能存在的旧连接，避免文件被占用
+	await resetDb();
 
-  const dbPath = path.join(process.cwd(), 'data', dbFileName);
-  const storagePath = path.join(process.cwd(), 'data', storageDirName);
+	const dbPath = path.join(process.cwd(), "data", dbFileName);
+	const storagePath = path.join(process.cwd(), "data", storageDirName);
 
-  if (USE_POSTGRES) {
-    (config.database as any).type = 'postgres';
-    (config.database as any).url = pgUrlForSchema(schemaNameFromDbFile(dbFileName));
-  } else {
-    if (fs.existsSync(dbPath)) fs.unlinkSync(dbPath);
-    (config.database as any).type = 'sqlite';
-    (config.database as any).url = dbPath;
-  }
+	if (USE_POSTGRES) {
+		(config.database as any).type = "postgres";
+		(config.database as any).url = pgUrlForSchema(
+			schemaNameFromDbFile(dbFileName),
+		);
+	} else {
+		if (fs.existsSync(dbPath)) fs.unlinkSync(dbPath);
+		(config.database as any).type = "sqlite";
+		(config.database as any).url = dbPath;
+	}
 
-  if (!fs.existsSync(storagePath)) {
-    fs.mkdirSync(storagePath, { recursive: true });
-  }
-  (config.storage as any).localPath = storagePath;
+	if (!fs.existsSync(storagePath)) {
+		fs.mkdirSync(storagePath, { recursive: true });
+	}
+	(config.storage as any).localPath = storagePath;
 
-  await initDb();
+	await initDb();
 
-  // 清空当前 schema 的全部表，保证测试幂等（SQLite 已通过删文件实现）
-  if (USE_POSTGRES) {
-    await getDb().reset();
-  }
+	// 清空当前 schema 的全部表，保证测试幂等（SQLite 已通过删文件实现）
+	if (USE_POSTGRES) {
+		await getDb().reset();
+	}
 
-  await runMigrations();
-  return { storagePath, dbPath };
+	await runMigrations();
+	return { storagePath, dbPath };
 }
 
 /** 关闭连接并清理测试产物 */
-export async function teardownTestDb(storagePath: string, dbPath: string): Promise<void> {
-  await resetDb();
-  if (fs.existsSync(storagePath)) {
-    fs.rmSync(storagePath, { recursive: true, force: true });
-  }
-  if (!USE_POSTGRES && fs.existsSync(dbPath)) {
-    fs.unlinkSync(dbPath);
-  }
+export async function teardownTestDb(
+	storagePath: string,
+	dbPath: string,
+): Promise<void> {
+	await resetDb();
+	if (fs.existsSync(storagePath)) {
+		fs.rmSync(storagePath, { recursive: true, force: true });
+	}
+	if (!USE_POSTGRES && fs.existsSync(dbPath)) {
+		fs.unlinkSync(dbPath);
+	}
 }

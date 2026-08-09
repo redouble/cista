@@ -40,20 +40,19 @@ keysRouter.post(
 				!data.publicKey.includes("-----BEGIN") ||
 				!data.publicKey.includes("PUBLIC KEY-----")
 			) {
-				return res
-					.status(400)
-					.json({
-						error:
-							"Invalid public key format. Please provide a valid PEM-encoded public key.",
-					});
+				return res.status(400).json({
+					error:
+						"Invalid public key format. Please provide a valid PEM-encoded public key.",
+				});
 			}
 
 			const fingerprint = computeFingerprint(data.publicKey);
 
 			// Check if user already has a key - replace it
-			const existingKey = await dbGet("SELECT id FROM user_keys WHERE user_id = ?", [
-				req.user!.id,
-			]);
+			const existingKey = await dbGet(
+				"SELECT id FROM user_keys WHERE user_id = ?",
+				[req.user!.id],
+			);
 			const now = new Date().toISOString();
 
 			if (existingKey) {
@@ -116,8 +115,10 @@ keysRouter.get(
 		if (!user) {
 			return res.status(404).json({ error: "User not found" });
 		}
-		
-		const key = await dbGet("SELECT * FROM user_keys WHERE user_id = ?", [user.id]);
+
+		const key = await dbGet("SELECT * FROM user_keys WHERE user_id = ?", [
+			user.id,
+		]);
 		if (!key) {
 			return res.json({
 				found: false,
