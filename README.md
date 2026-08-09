@@ -84,7 +84,10 @@ cd client && npm install && cd ..
 # Create data directories
 mkdir -p server/data
 
-# Run database migrations
+# Copy env template and adjust as needed
+cp server/.env.example server/.env
+
+# Run database migrations (creates tables + schema_migrations)
 cd server && npx tsx src/db/migrate.ts && cd ..
 
 # Seed admin user (default: admin@cista.local / Admin123!)
@@ -94,23 +97,145 @@ cd server && npx tsx src/db/seed.ts && cd ..
 cd server && npx tsx src/index.ts
 ```
 
-The server runs at **http://localhost:3000**.
+The server runs at **<http://localhost:3000>**.
 
 ### Environment Variables
 
-| Variable         | Default             | Description          |
-| ---------------- | ------------------- | -------------------- |
-| `PORT`           | `3000`              | Server port          |
-| `HOST`           | `0.0.0.0`           | Server host          |
-| `NODE_ENV`       | `development`       | Environment          |
-| `DATABASE_URL`   | `./data/cista.db`   | SQLite database path |
-| `JWT_SECRET`     | auto-generated      | JWT signing secret   |
-| `STORAGE_TYPE`   | `local`             | File storage backend |
-| `MAX_FILE_SIZE`  | `1073741824` (1GB)  | Max upload size      |
-| `ADMIN_EMAIL`    | `admin@cista.local` | Seed admin email     |
-| `ADMIN_PASSWORD` | `Admin123!`         | Seed admin password  |
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORT` | `3000` | Server port |
+| `HOST` | `0.0.0.0` | Server host |
+| `NODE_ENV` | `development` | Environment (`development` / `production` / `test`) |
+| `DB_TYPE` | auto (`sqlite` / `postgres`) | Database driver — inferred from `DATABASE_URL` scheme when omitted |
+| `DATABASE_URL` | `./data/cista.db` | SQLite file path, or `postgres://...` for PostgreSQL |
+| `JWT_SECRET` | dev default | JWT signing secret (set a strong value in production) |
+| `JWT_EXPIRES_IN` | `7d` | JWT lifetime |
+| `STORAGE_TYPE` | `local` | `local` (filesystem) or `s3` (S3-compatible) |
+| `STORAGE_LOCAL_PATH` | `./data/files` | Local storage directory |
+| `STORAGE_UPLOAD_TMP` | `./data/upload-tmp` | Multer temp dir for large uploads (disk-backed, avoids OOM) |
+| `MAX_FILE_SIZE` | `1073741824` (1GB) | Max per-file upload size (bytes) |
+| `S3_ENDPOINT` | — | S3 endpoint, e.g. `https://sgp1.digitaloceanspaces.com` or `http://localhost:9000` (MinIO) |
+| `S3_BUCKET` | `cista` | S3 bucket name |
+| `S3_REGION` | `us-east-1` | S3 region code (e.g. `sgp1` for DO Spaces) |
+| `S3_ACCESS_KEY_ID` | — | S3/Spaces access key (required when `STORAGE_TYPE=s3`) |
+| `S3_SECRET_ACCESS_KEY` | — | S3/Spaces secret key (required when `STORAGE_TYPE=s3`) |
+| `S3_FORCE_PATH_STYLE` | `true` | Path-style requests (DO Spaces / MinIO) |
+| `ADMIN_EMAIL` | `admin@cista.local` | Seed admin email |
+| `ADMIN_PASSWORD` | `Admin123!` | Seed admin password (change in production) |
+| `BASE_URL` | `http://localhost:3000` | Public base URL (email verification links) |
+| `ZEPTOMAIL_API_KEY` | — | Zeptomail email service API key |
+| `ZEPTOMAIL_FROM_EMAIL` | `noreply@hanqing.in` | Outgoing email sender |
+| `ZEPTOMAIL_FROM_NAME` | `Cista` | Outgoing email sender name |
+| `DEFAULT_STORAGE_PER_USER` | `1073741824` | Per-user storage quota (bytes, initializes `system_config`) |
 
 ---
+
+## 🚢 Deployment Guide
+
+### Option A — Quick (SQLite + local filesystem)
+
+Suitable for personal use / evaluation. No external services needed.
+
+```bash
+# 1. Install dependencies
+cd server && npm install
+
+# 2. Configure
+cp .env.example .env
+#   - Keep DATABASE_URL=./data/cista.db (SQLite)
+#   - Keep STORAGE_TYPE=local
+
+# 3. Migrate + seed
+npx tsx src/db/migrate.ts
+npx tsx src/db/seed.ts
+
+# 4. Run
+npx tsx src/index.ts
+# Server at http://localhost:3000
+```
+
+### Option B — Production (PostgreSQL + DigitalOcean Spaces)
+
+Recommended for public / multi-user deployments. Files are stored in DO Spaces, metadata in PostgreSQL.
+
+#### 1. PostgreSQL setup
+
+Create a database and user (or use a managed instance such as DO Managed Databases):
+
+```sql
+CREATE DATABASE cista;
+CREATE USER cista WITH PASSWORD 'choose-a-strong-password';
+GRANT ALL PRIVILEGES ON DATABASE cista TO cista;
+```
+
+#### 2. DigitalOcean Spaces setup
+
+1. Create a **Spaces** bucket in the DO console (region e.g. `sgp1`).
+2. Generate an **API key**: DO console → **API** → **Spaces Keys** → *Generate New Key* (Access Key + Secret Key shown once).
+
+#### 3. Server environment
+
+```bash
+# server/.env (production)
+NODE_ENV=production
+DB_TYPE=postgres
+DATABASE_URL=postgres://cista:choose-a-strong-password@<db-host>:5432/cista
+
+JWT_SECRET=<generate-a-long-random-string>   # e.g. openssl rand -hex 64
+BASE_URL=https://cista.example.com
+
+# Object storage (DO Spaces)
+STORAGE_TYPE=s3
+S3_ENDPOINT=https://sgp1.digitaloceanspaces.com
+S3_BUCKET=cista
+S3_REGION=sgp1
+S3_ACCESS_KEY_ID=<your-spaces-access-key>
+S3_SECRET_ACCESS_KEY=<your-spaces-secret-key>
+S3_FORCE_PATH_STYLE=true
+
+# Email (optional but recommended — required for email verification)
+ZEPTOMAIL_API_KEY=<your-zeptomail-key>
+ZEPTOMAIL_FROM_EMAIL=noreply@cista.example.com
+
+# Admin (change from the dev defaults!)
+ADMIN_EMAIL=admin@cista.example.com
+ADMIN_PASSWORD=<strong-admin-password>
+```
+
+#### 4. Migrate, seed & run
+
+```bash
+cd server
+npx tsx src/db/migrate.ts   # creates tables + schema_migrations in PostgreSQL
+npx tsx src/db/seed.ts       # creates the admin user
+
+# Production build & start
+npm run build
+NODE_ENV=production node dist/index.js
+```
+
+#### 5. Verify
+
+- Visit `https://cista.example.com` — register, verify email, generate a key, upload & share a file.
+- Login as admin and check **Admin Panel** → system config / user management.
+- Files land in the `cista` bucket (check via DO Spaces console).
+
+> **Note on zero-knowledge:** the server never holds decryption keys, so storage costs (bandwidth + space) are the main operating cost — configure quotas via `DEFAULT_STORAGE_PER_USER` and `MAX_FILE_SIZE` before opening up to users.
+
+### Running Tests
+
+```bash
+cd server
+
+# Unit + integration (SQLite)
+npm test
+
+# Same suite against PostgreSQL
+TEST_DB=postgres npm test
+
+# Storage contract tests (LocalStorage + S3/MinIO)
+TEST_STORAGE=s3 npm test
+```
 
 ## 🏗️ Architecture
 
@@ -119,23 +244,30 @@ cista/
 ├── server/                    # Backend (Express.js)
 │   ├── src/
 │   │   ├── index.ts          # Entry point
-│   │   ├── config.ts         # Configuration
-│   │   ├── db/               # Database layer
-│   │   │   ├── index.ts      # sql.js helper functions
-│   │   │   ├── migrate.ts    # Table creation
+│   │   ├── config.ts         # Configuration (env-driven)
+│   │   ├── db/               # Database layer (DataAccess abstraction)
+│   │   │   ├── index.ts      # DataAccess facade (dbGet/dbAll/dbRun/transaction)
+│   │   │   ├── types.ts      # DataAccess interface
+│   │   │   ├── drivers/      # Dialect drivers
+│   │   │   │   ├── sqlite.ts     # SQLite (sql.js)
+│   │   │   │   └── postgres.ts   # PostgreSQL (pg pool, dialect rewriting)
+│   │   │   ├── migrate.ts    # Versioned migrations (schema_migrations)
 │   │   │   └── seed.ts       # Admin user seeding
 │   │   ├── routes/           # API & page routes
 │   │   │   ├── auth.ts       # Authentication endpoints
 │   │   │   ├── keys.ts       # Public key management
-│   │   │   ├── files.ts      # File CRUD & upload
+│   │   │   ├── files.ts      # File CRUD & upload (disk-backed temp files)
 │   │   │   ├── shares.ts     # Share code management
 │   │   │   ├── admin.ts      # Admin endpoints
 │   │   │   └── pages.ts      # HTML page rendering
 │   │   ├── middleware/       # Express middleware
 │   │   ├── storage/          # File storage abstraction
+│   │   │   ├── index.ts      # FileStorage interface + LocalStorage
+│   │   │   └── s3.ts         # S3-compatible storage (DO Spaces / MinIO)
 │   │   ├── i18n/             # Internationalization
 │   │   └── views/            # EJS templates
-│   └── data/                 # SQLite DB & uploaded files
+│   ├── tests/                # Vitest suites (SQLite + PostgreSQL dual-run)
+│   └── data/                 # SQLite DB, uploaded files, upload temp
 ├── client/                   # Frontend build
 │   ├── src/
 │   │   ├── main.ts           # Entry point
@@ -154,6 +286,7 @@ cista/
 - **share_codes** — Share codes with encrypted DEKs and access controls
 - **password_reset_tokens** — Time-limited password reset tokens
 - **system_config** — Key-value system configuration
+- **schema_migrations** — Applied migration versions (versioned migration bookkeeping)
 
 ---
 
@@ -243,9 +376,11 @@ npm run dev
 
 ### Test Coverage
 
-- 12 unit tests for database operations
-- 62 API integration tests covering all endpoints
-- All tests: `cd server && npm test`
+- **103 tests** (SQLite) / **103 tests** (PostgreSQL 16) — dual-run on both databases
+- Database operations + 64 API integration tests covering all endpoints
+- 8 storage contract tests (LocalStorage) + 14 with S3 (local MinIO)
+- 6 upload-channel tests (large-file uploads, temp-file cleanup, streaming)
+- Run: `cd server && npm test` · PostgreSQL: `TEST_DB=postgres npm test` · S3: `TEST_STORAGE=s3 npm test`
 
 ---
 
@@ -286,7 +421,6 @@ If you find this project helpful, please consider sponsoring its development.
     <img src="https://img.shields.io/badge/PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="PayPal" />
   </a>
 </p>
-
 
 **感谢所有支持者！** 🙏
 

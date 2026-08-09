@@ -268,4 +268,3 @@ pagesRouter.post(
 		res.json({ success: true });
 	},
 );
-

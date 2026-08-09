@@ -100,14 +100,16 @@ describe("T-108 大文件上传通道", () => {
 
 		// 临时目录应无残留
 		expect(fs.existsSync(uploadTmp)).toBe(true);
-		expect(fs.readdirSync(uploadTmp).filter((f) => f.endsWith("big-file.bin")).length).toBe(0);
+		expect(
+			fs.readdirSync(uploadTmp).filter((f) => f.endsWith("big-file.bin"))
+				.length,
+		).toBe(0);
 	});
 
 	it("上传成功后文件可从存储读出且字节一致", async () => {
-		const file = await dbGet(
-			"SELECT * FROM files WHERE name = ?",
-			["big-file.bin"],
-		);
+		const file = await dbGet("SELECT * FROM files WHERE name = ?", [
+			"big-file.bin",
+		]);
 		expect(file).toBeTruthy();
 		const storage = new LocalStorage();
 		(config.storage as any).localPath = testStoragePath;

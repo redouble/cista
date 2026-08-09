@@ -49,9 +49,9 @@
 | ---------- | -------------------------------------------------- |
 | 前端       | TypeScript, HTMX, Alpine.js, Tailwind CSS          |
 | 后端       | TypeScript (Node.js), Express.js                   |
-| 数据库     | SQLite (开发) / PostgreSQL (生产) — 通过抽象层     |
+| 数据库     | SQLite (开发) / PostgreSQL (生产) — 通过 DataAccess 抽象层     |
 | 加密       | Web Crypto API (浏览器端), bcrypt (服务端)         |
-| 文件存储   | 本地文件系统 (开发) / S3 兼容 (生产)               |
+| 文件存储   | 本地文件系统 (开发) / S3 兼容存储含 DigitalOcean Spaces (生产) |
 | 认证       | JWT (HTTP-only Cookie)                             |
 
 ---
@@ -81,7 +81,10 @@ cd client && npm install && cd ..
 # 创建数据目录
 mkdir -p server/data
 
-# 运行数据库迁移
+# 复制环境变量模板并按需调整
+cp server/.env.example server/.env
+
+# 运行数据库迁移（创建表 + schema_migrations）
 cd server && npx tsx src/db/migrate.ts && cd ..
 
 # 创建管理员用户（默认: admin@cista.local / Admin123!）
@@ -91,23 +94,145 @@ cd server && npx tsx src/db/seed.ts && cd ..
 cd server && npx tsx src/index.ts
 ```
 
-服务器运行在 **http://localhost:3000**。
+服务器运行在 **<http://localhost:3000**。>
 
 ### 环境变量
 
-| 变量               | 默认值               | 说明                 |
-| ------------------ | -------------------- | -------------------- |
-| `PORT`             | `3000`               | 服务端口             |
-| `HOST`             | `0.0.0.0`            | 服务主机             |
-| `NODE_ENV`         | `development`        | 运行环境             |
-| `DATABASE_URL`     | `./data/cista.db`    | SQLite 数据库路径    |
-| `JWT_SECRET`       | 自动生成             | JWT 签名密钥         |
-| `STORAGE_TYPE`     | `local`              | 文件存储后端         |
-| `MAX_FILE_SIZE`    | `1073741824` (1GB)   | 最大上传大小         |
-| `ADMIN_EMAIL`      | `admin@cista.local`  | 初始管理员邮箱       |
-| `ADMIN_PASSWORD`   | `Admin123!`          | 初始管理员密码       |
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PORT` | `3000` | 服务端口 |
+| `HOST` | `0.0.0.0` | 服务主机 |
+| `NODE_ENV` | `development` | 运行环境（`development` / `production` / `test`） |
+| `DB_TYPE` | 自动（`sqlite`/`postgres`） | 数据库驱动 — 省略时按 `DATABASE_URL` 协议自动推断 |
+| `DATABASE_URL` | `./data/cista.db` | SQLite 数据库路径，或 `postgres://...`（PostgreSQL） |
+| `JWT_SECRET` | 开发默认值 | JWT 签名密钥（生产环境务必设置强值） |
+| `JWT_EXPIRES_IN` | `7d` | JWT 有效期 |
+| `STORAGE_TYPE` | `local` | `local`（文件系统）或 `s3`（S3 兼容存储） |
+| `STORAGE_LOCAL_PATH` | `./data/files` | 本地存储目录 |
+| `STORAGE_UPLOAD_TMP` | `./data/upload-tmp` | 大文件上传临时目录（磁盘落盘，避免内存溢出） |
+| `MAX_FILE_SIZE` | `1073741824` (1GB) | 单文件上传上限（字节） |
+| `S3_ENDPOINT` | — | S3 端点，如 `https://sgp1.digitaloceanspaces.com` 或 `http://localhost:9000`（MinIO） |
+| `S3_BUCKET` | `cista` | S3 bucket 名称 |
+| `S3_REGION` | `us-east-1` | S3 区域代码（DO Spaces 如 `sgp1`） |
+| `S3_ACCESS_KEY_ID` | — | S3/Spaces 访问密钥（`STORAGE_TYPE=s3` 时必填） |
+| `S3_SECRET_ACCESS_KEY` | — | S3/Spaces 密钥（`STORAGE_TYPE=s3` 时必填） |
+| `S3_FORCE_PATH_STYLE` | `true` | Path-style 请求（DO Spaces / MinIO） |
+| `ADMIN_EMAIL` | `admin@cista.local` | 初始管理员邮箱 |
+| `ADMIN_PASSWORD` | `Admin123!` | 初始管理员密码（生产环境务必修改） |
+| `BASE_URL` | `http://localhost:3000` | 对外访问地址（邮件验证链接用） |
+| `ZEPTOMAIL_API_KEY` | — | Zeptomail 邮件服务 API 密钥 |
+| `ZEPTOMAIL_FROM_EMAIL` | `noreply@hanqing.in` | 发件邮箱 |
+| `ZEPTOMAIL_FROM_NAME` | `Cista` | 发件人名称 |
+| `DEFAULT_STORAGE_PER_USER` | `1073741824` | 每用户存储配额（字节，初始化 `system_config`） |
 
 ---
+
+## 🚢 部署指南
+
+### 方案 A — 快速部署（SQLite + 本地文件系统）
+
+适合个人使用/评估，无需任何外部服务。
+
+```bash
+# 1. 安装依赖
+cd server && npm install
+
+# 2. 配置
+cp .env.example .env
+#   - 保持 DATABASE_URL=./data/cista.db（SQLite）
+#   - 保持 STORAGE_TYPE=local
+
+# 3. 迁移 + 种子
+npx tsx src/db/migrate.ts
+npx tsx src/db/seed.ts
+
+# 4. 运行
+npx tsx src/index.ts
+# 服务地址 http://localhost:3000
+```
+
+### 方案 B — 生产部署（PostgreSQL + DigitalOcean Spaces）
+
+推荐用于公开/多用户部署。文件存 DO Spaces，元数据存 PostgreSQL。
+
+#### 1. 准备 PostgreSQL
+
+创建数据库和用户（也可用托管实例，如 DO Managed Databases）：
+
+```sql
+CREATE DATABASE cista;
+CREATE USER cista WITH PASSWORD 'choose-a-strong-password';
+GRANT ALL PRIVILEGES ON DATABASE cista TO cista;
+```
+
+#### 2. 准备 DigitalOcean Spaces
+
+1. 在 DO 控制台创建 **Spaces** bucket（区域如 `sgp1`）。
+2. 生成 **API 密钥**：DO 控制台 → **API** → **Spaces Keys** → *Generate New Key*（Access Key + Secret Key 只显示一次）。
+
+#### 3. 配置服务环境变量
+
+```bash
+# server/.env（生产）
+NODE_ENV=production
+DB_TYPE=postgres
+DATABASE_URL=postgres://cista:choose-a-strong-password@<db-host>:5432/cista
+
+JWT_SECRET=<生成一段长随机字符串>   # 如 openssl rand -hex 64
+BASE_URL=https://cista.example.com
+
+# 对象存储（DO Spaces）
+STORAGE_TYPE=s3
+S3_ENDPOINT=https://sgp1.digitaloceanspaces.com
+S3_BUCKET=cista
+S3_REGION=sgp1
+S3_ACCESS_KEY_ID=<你的 spaces 访问密钥>
+S3_SECRET_ACCESS_KEY=<你的 spaces 密钥>
+S3_FORCE_PATH_STYLE=true
+
+# 邮件（可选但推荐 — 邮箱验证依赖邮件）
+ZEPTOMAIL_API_KEY=<你的 zeptomail 密钥>
+ZEPTOMAIL_FROM_EMAIL=noreply@cista.example.com
+
+# 管理员（务必修改开发默认值！）
+ADMIN_EMAIL=admin@cista.example.com
+ADMIN_PASSWORD=<强密码>
+```
+
+#### 4. 迁移、种子与启动
+
+```bash
+cd server
+npx tsx src/db/migrate.ts   # 在 PostgreSQL 中创建表 + schema_migrations
+npx tsx src/db/seed.ts       # 创建管理员用户
+
+# 生产构建与启动
+npm run build
+NODE_ENV=production node dist/index.js
+```
+
+#### 5. 验证
+
+- 访问 `https://cista.example.com` — 注册、验证邮箱、生成密钥、上传并分享文件。
+- 用管理员登录查看 **管理后台** → 系统配置 / 用户管理。
+- 文件进入 `cista` bucket（可在 DO Spaces 控制台确认）。
+
+> **零知识说明：** 服务器永远不持有解密密钥，因此带宽 + 存储是主要运营成本 — 开放给用户前请先通过 `DEFAULT_STORAGE_PER_USER` 与 `MAX_FILE_SIZE` 配置好配额。
+
+### 运行测试
+
+```bash
+cd server
+
+# 单元 + 集成测试（SQLite）
+npm test
+
+# 同一套测试跑 PostgreSQL
+TEST_DB=postgres npm test
+
+# 存储契约测试（LocalStorage + S3/MinIO）
+TEST_STORAGE=s3 npm test
+```
 
 ## 🏗️ 系统架构
 
@@ -116,23 +241,30 @@ cista/
 ├── server/                    # 后端 (Express.js)
 │   ├── src/
 │   │   ├── index.ts          # 入口
-│   │   ├── config.ts         # 配置
-│   │   ├── db/               # 数据库层
-│   │   │   ├── index.ts      # sql.js 助手函数
-│   │   │   ├── migrate.ts    # 表创建
+│   │   ├── config.ts         # 配置（环境变量驱动）
+│   │   ├── db/               # 数据库层（DataAccess 抽象）
+│   │   │   ├── index.ts      # DataAccess 门面（dbGet/dbAll/dbRun/transaction）
+│   │   │   ├── types.ts      # DataAccess 接口定义
+│   │   │   ├── drivers/      # 方言驱动
+│   │   │   │   ├── sqlite.ts     # SQLite（sql.js）
+│   │   │   │   └── postgres.ts   # PostgreSQL（pg 连接池，方言改写）
+│   │   │   ├── migrate.ts    # 版本化迁移（schema_migrations）
 │   │   │   └── seed.ts       # 管理员种子
 │   │   ├── routes/           # API 与页面路由
 │   │   │   ├── auth.ts       # 认证接口
 │   │   │   ├── keys.ts       # 公钥管理
-│   │   │   ├── files.ts      # 文件管理
+│   │   │   ├── files.ts      # 文件管理（磁盘临时文件上传）
 │   │   │   ├── shares.ts     # 分享码管理
 │   │   │   ├── admin.ts      # 管理接口
 │   │   │   └── pages.ts      # 页面渲染
 │   │   ├── middleware/       # Express 中间件
 │   │   ├── storage/          # 文件存储抽象
+│   │   │   ├── index.ts      # FileStorage 接口 + LocalStorage
+│   │   │   └── s3.ts         # S3 兼容存储（DO Spaces / MinIO）
 │   │   ├── i18n/             # 国际化
 │   │   └── views/            # EJS 视图模板
-│   └── data/                 # SQLite 数据库与上传文件
+│   ├── tests/                # Vitest 测试（SQLite + PostgreSQL 双跑）
+│   └── data/                 # SQLite 数据库、上传文件、上传临时目录
 ├── client/                   # 前端构建
 │   ├── src/
 │   │   ├── main.ts           # 入口
@@ -153,6 +285,7 @@ cista/
 | **share_codes**           | 分享码（加密DEK、访问控制）  |
 | **password_reset_tokens** | 限时密码重置令牌             |
 | **system_config**         | 键值对系统配置               |
+| **schema_migrations**     | 已应用的迁移版本（版本化迁移记录） |
 
 ---
 
@@ -239,9 +372,11 @@ npm run dev
 
 ### 测试覆盖
 
-- 12 个数据库操作单元测试
-- 62 个 API 集成测试覆盖所有端点
-- 全部测试：`cd server && npm test`
+- **103 个测试**（SQLite）/ **103 个测试**（PostgreSQL 16）— 两种数据库双跑
+- 数据库操作 + 64 个 API 集成测试覆盖所有端点
+- 8 个存储契约测试（LocalStorage）+ 14 个（S3/MinIO）
+- 6 个大文件上传通道测试（大文件、临时文件清理、流式写入）
+- 运行：`cd server && npm test` · PostgreSQL：`TEST_DB=postgres npm test` · S3：`TEST_STORAGE=s3 npm test`
 
 ---
 

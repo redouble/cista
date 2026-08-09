@@ -57,7 +57,9 @@ export function runStorageContractTests(label: string, storage: FileStorage) {
 		});
 
 		it("read non-existent throws", async () => {
-			await expect(storage.read(`contract/${crypto.randomUUID()}.bin`)).rejects.toThrow();
+			await expect(
+				storage.read(`contract/${crypto.randomUUID()}.bin`),
+			).rejects.toThrow();
 		});
 
 		it("nested path with subdirectories works", async () => {
@@ -71,7 +73,9 @@ export function runStorageContractTests(label: string, storage: FileStorage) {
 
 describe("Storage Contract Tests (T-107)", () => {
 	// ── LocalStorage ────────────────────────────────────────────────
-	const localDir = fs.mkdtempSync(path.join(os.tmpdir(), "cista-contract-local-"));
+	const localDir = fs.mkdtempSync(
+		path.join(os.tmpdir(), "cista-contract-local-"),
+	);
 	const local = new LocalStorage();
 	const savedLocalPath = config.storage.localPath;
 

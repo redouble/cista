@@ -182,9 +182,7 @@ filesRouter.post(
 
 			if (!encryptedKey) {
 				cleanupRequestFile(req);
-				return res
-					.status(400)
-					.json({ error: "Encrypted key is required" });
+				return res.status(400).json({ error: "Encrypted key is required" });
 			}
 
 			// Check per-file max size (from system_config DB — admins can change at runtime)
@@ -211,12 +209,10 @@ filesRouter.post(
 			const currentBytes = currentTotal?.total || 0;
 			if (currentBytes + fileSize > maxStoragePerUser) {
 				cleanupRequestFile(req);
-				return res
-					.status(413)
-					.json({
-						error:
-							"Storage limit exceeded. Please delete some files before uploading.",
-					});
+				return res.status(413).json({
+					error:
+						"Storage limit exceeded. Please delete some files before uploading.",
+				});
 			}
 
 			const encryptedKeyBuffer = Buffer.from(encryptedKey, "base64");

@@ -76,10 +76,7 @@ export class S3Storage implements FileStorage {
 		}
 	}
 
-	async save(
-		filename: string,
-		data: Buffer | Readable,
-	): Promise<string> {
+	async save(filename: string, data: Buffer | Readable): Promise<string> {
 		await this.ensureBucket();
 		await this.client.send(
 			new PutObjectCommand({
