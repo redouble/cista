@@ -1,7 +1,7 @@
 # 密匣 Cista — SaaS 开发计划（Development Plan）
 
-> 版本：v0.2 · 2026-08-09 · 基于 docs/saas-plan.md 细化
-> 已确认决策：① 保留开源双轨制 ② 目标市场海外 ③ 支付/定价后置，先做架构改造 ④ 本计划按优先级与依赖细化任务清单 ⑤ M1/M2 均在 saas 分支完成
+> 版本：v0.3 · 2026-08-09 · 基于 docs/saas-plan.md 细化
+> 已确认决策：① 保留开源双轨制 ② 目标市场海外 ③ 支付/定价后置，先做架构改造 ④ 本计划按优先级与依赖细化任务清单 ⑤ M1/M2 均在 saas 分支完成 ⑥ 对象存储选用 DigitalOcean Spaces ⑦ 支付通道选用 PayPal
 
 ---
 
@@ -10,14 +10,14 @@
 | 分支 | 定位 | 技术栈 |
 | --- | --- | --- |
 | **master** | 开源版：完整可用的自托管产品（延续 BSL 1.1 双轨承诺） | SQLite + 本地存储（维持现状，不引入 M1/M2 改造） |
-| **saas** | SaaS 版：开源能力 + M1 架构改造 + 商业化/运营功能 | PostgreSQL + S3 对象存储 |
+| **saas** | SaaS 版：开源能力 + M1 架构改造 + 商业化/运营功能 | PostgreSQL + DigitalOcean Spaces（S3 兼容） |
 
 **已确认决策：M1（架构地基）与 M2（商业化核心）均在 saas 分支完成。**
 
 - master 分支保持现状（SQLite + 本地存储），仅接收 bugfix 与开源功能迭代
 - saas 分支承载全部 SaaS 化改造（M1 架构 + M2 商业化 + M3~M5）
 - 同步机制：master 的 bugfix 按 AGENTS.md 流程定期 cherry-pick 到 saas（每次需用户确认）
-- 分支分叉是预期结果：master 维持 sql.js/本地存储，saas 演进为 PG/S3；靠 master → saas 单向 cherry-pick 控制冲突
+- 分支分叉是预期结果：master 维持 sql.js/本地存储，saas 演进为 PG/Spaces；靠 master → saas 单向 cherry-pick 控制冲突
 
 ---
 
@@ -33,7 +33,7 @@
                     │                             │
                     │  FileStorage 抽象层          │
                     │  ├─ LocalStorage            │  ← master 分支
-                    │  └─ S3Storage (MinIO/云S3)  │  ← saas 分支
+                    │  └─ S3Storage (DigitalOcean Spaces)  │  ← saas 分支
                     │                             │
                     │  后台任务框架 (node-cron)    │
                     │  配置校验 (zod env)          │
@@ -93,17 +93,17 @@
 
 #### 阶段 1b — 存储层（可与 1a 并行）
 
-**T-106 S3 对象存储实现** `[P0] [依赖: 无] [工作量: M]`
+**T-106 对象存储实现（DigitalOcean Spaces）** `[P0] [依赖: 无] [工作量: M]`
 
 - 引入 `@aws-sdk/client-s3`；`S3Storage implements FileStorage`（save/read/delete）
-- 配置：bucket、region、endpoint（兼容 MinIO）、credentials
+- Spaces 与 AWS S3 API 兼容：配置 endpoint `https://<region>.digitaloceanspaces.com`、bucket（如 `cista-<env>`）、region、Access Key/Secret Key（DO 控制台生成）
 - 存储路径策略与现有 `userId/fileId_name` 保持一致
-- 验收：S3Storage 单元测试通过（mock 或本地 MinIO）
+- 验收：S3Storage 单元测试通过（mock 或本地 MinIO 模拟 Spaces 契约）
 
 **T-107 存储契约测试** `[P0] [依赖: T-106] [工作量: S]`
 
 - LocalStorage 与 S3Storage 跑同一套契约测试（save/read/delete/覆盖/删除不存在）
-- 验收：双实现通过同一套测试
+- 验收：双实现通过同一套测试（本地用 MinIO 模拟 DO Spaces，生产直连）
 
 **T-108 大文件上传通道改造** `[P1] [依赖: 无] [工作量: M]`
 
@@ -131,13 +131,13 @@
 
 **T-112 Docker 化部署** `[P1] [依赖: T-103, T-106, T-109] [工作量: L]`
 
-- server Dockerfile（多阶段构建）；docker-compose：app + postgres + minio + （可选 redis）
+- server Dockerfile（多阶段构建）；docker-compose：app + postgres + minio（本地模拟 DO Spaces）+ （可选 redis）
 - 环境变量模板（.env.example 补齐）
 - 验收：`docker compose up` 后注册→密钥→上传→分享全流程可用
 
 **T-113 CI 流水线增强** `[P1] [依赖: T-105, T-107] [工作量: M]`
 
-- 测试矩阵：sqlite + postgres；存储契约测试（minio service 或 mock）
+- 测试矩阵：sqlite + postgres；存储契约测试（minio service 模拟 DO Spaces 或 mock）
 - 验收：PR 全绿，矩阵覆盖双库双存储
 
 ### M2 商业化核心（saas 分支执行；启动依赖定价/支付选型决策）
@@ -145,7 +145,7 @@
 | 编号 | 任务 | 优先级 | 依赖 | 工作量 |
 | --- | --- | --- | --- | --- |
 | T-201 | 数据模型：plans / subscriptions / usage（现 users 表扩展套餐字段） | P0* | T-101 | L |
-| T-202 | Stripe 集成：Checkout Session、Webhook（签名校验）、Customer Portal、订阅状态机（trialing/active/past_due/canceled） | P0* | T-201 | XL |
+| T-202 | PayPal 集成：Checkout/订阅 API、Webhook（签名校验）、订阅状态机（ACTIVE/PAYMENT_PENDING/SUSPENDED/CANCELLED） | P0* | T-201 | XL |
 | T-203 | 配额计量引擎：套餐→配额解析；上传/下载时校验与扣减（存储、文件数、分享码数、下载流量） | P0* | T-201 | L |
 | T-204 | 账单与发票：账单历史、PDF、dunning 重试邮件 | P1* | T-202 | M |
 | T-205 | 用户侧用量仪表：Dashboard 展示已用/限额，升级入口 | P1* | T-203 | M |
@@ -217,7 +217,7 @@ T-108 (独立，可与 1b 并行)
 
 **M2 执行顺序**（定价决策后启动，仍在 saas 分支）：
 
-1. T-201（数据模型）→ T-202（Stripe 集成）→ T-203（配额计量）→ T-204/T-205（账单/用量仪表）
+1. T-201（数据模型）→ T-202（PayPal 集成）→ T-203（配额计量）→ T-204/T-205（账单/用量仪表）
 
 ---
 
@@ -238,7 +238,7 @@ T-108 (独立，可与 1b 并行)
 | 里程碑 | 任务 | 预估（单人） |
 | --- | --- | --- |
 | M1 架构地基 | T-101~T-113（13 个任务） | 3~4 周 |
-| M2 商业化核心 | T-201~T-205 | 4~6 周（含 Stripe） |
+| M2 商业化核心 | T-201~T-205 | 4~6 周（含 PayPal） |
 | M3 运营闭环 | T-301~T-308 | 3~4 周 |
 | M4 增长 | T-401~T-408 | 3~4 周 |
 | M5 企业 | T-501~T-504 | 6~8 周 |
@@ -250,8 +250,8 @@ T-108 (独立，可与 1b 并行)
 1. **sql.js → PG 迁移**是最大风险：方言差异（占位符/布尔/日期/BLOB）多，靠测试双跑兜底；迁移期保留 SQLite 跑测试，PG 用于生产（saas 分支）
 2. **大文件上传**：multer 内存模式是隐患，T-108 必须优先于任何商业化功能
 3. **配置驱动（saas 分支内）**依赖严格 env 校验（T-111），防止开发/测试环境误连生产库
-4. **Stripe Webhook 必须校验签名**（T-202 硬性要求），订阅状态机要有补偿逻辑（webhook 乱序/重试）
-5. **海外合规**：隐私政策/ToS（T-308）应在付费前上线；Stripe 自动处理税务，无额外负担
+4. **PayPal Webhook 必须校验签名**（T-202 硬性要求，用 Webhook ID 验证 + 幂等处理），订阅状态机要有补偿逻辑（webhook 乱序/重试）
+5. **海外合规**：隐私政策/ToS（T-308）应在付费前上线；PayPal 不代缴税，税务需商家自行申报（相比 Stripe 多一层义务）
 6. **带宽成本**：T-203 的下载流量计量是盈亏底线，免费版必须有上限
 7. **双轨 cherry-pick 纪律**：M1/M2 均在 saas 分支开发，master 维持现状；master 的 bugfix 按 AGENTS.md 定期 cherry-pick 到 saas（需用户确认）。分支分叉是预期结果，数据层改动（T-101~T-105）涉及 db/index.ts 等核心文件，与 master 后续 bugfix 冲突概率较高，需保持同步节奏
 
@@ -261,6 +261,6 @@ T-108 (独立，可与 1b 并行)
 
 1. ✅ 双轨制：已确认保留
 2. ✅ 海外市场：已确认
-3. ✅ 支付/定价：后置（M2 启动前需给出定价方案）
+3. ✅ 支付通道：已确认选用 PayPal（2026-08-09）；定价方案仍后置（M2 启动前需给出）
 4. ✅ M1/M2 执行分支：已确认均在 saas 分支完成（master 维持现状）
 5. ✅ M1 启动顺序：已确认从 T-111/T-101 开始；2026-08-09 数据层 T-101~T-105 已完成并验证（SQLite + PG 双跑全绿）
