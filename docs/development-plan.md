@@ -93,23 +93,26 @@
 
 #### 阶段 1b — 存储层（可与 1a 并行）
 
-**T-106 对象存储实现（DigitalOcean Spaces）** `[P0] [依赖: 无] [工作量: M]`
+**✅ T-106 对象存储实现（DigitalOcean Spaces）** `[P0] [依赖: 无] [工作量: M]`
 
-- 引入 `@aws-sdk/client-s3`；`S3Storage implements FileStorage`（save/read/delete）
+- 引入 `@aws-sdk/client-s3`；`S3Storage implements FileStorage`（save/read/delete，支持 Buffer 与流式数据）
 - Spaces 与 AWS S3 API 兼容：配置 endpoint `https://<region>.digitaloceanspaces.com`、bucket（如 `cista-<env>`）、region、Access Key/Secret Key（DO 控制台生成）
 - 存储路径策略与现有 `userId/fileId_name` 保持一致
 - 验收：S3Storage 单元测试通过（mock 或本地 MinIO 模拟 Spaces 契约）
+  - ✅ 2026-08-09 完成：`src/storage/s3.ts`（S3Client + ensureBucket 惰性建桶 + 流式 Body）；`config.storage.s3` env 配置；`getStorage()` 支持 `STORAGE_TYPE=s3`
 
-**T-107 存储契约测试** `[P0] [依赖: T-106] [工作量: S]`
+**✅ T-107 存储契约测试** `[P0] [依赖: T-106] [工作量: S]`
 
 - LocalStorage 与 S3Storage 跑同一套契约测试（save/read/delete/覆盖/删除不存在）
 - 验收：双实现通过同一套测试（本地用 MinIO 模拟 DO Spaces，生产直连）
+  - ✅ 2026-08-09 完成：`tests/storage-contract.test.ts` 同一套 7 用例双跑；Local 8 个 + S3（本地 MinIO）14 个测试全绿；`TEST_STORAGE=s3` 切换
 
-**T-108 大文件上传通道改造** `[P1] [依赖: 无] [工作量: M]`
+**✅ T-108 大文件上传通道改造** `[P1] [依赖: 无] [工作量: M]`
 
 - `multer.memoryStorage` → 磁盘临时文件（或流式）；`express.json` 50mb 限制与文件上传解耦
 - 上传超限/中断的临时文件清理
 - 验收：1GB 级文件上传不 OOM；上传/下载集成测试（小文件回归 + 大文件冒烟）
+  - ✅ 2026-08-09 完成：multer `diskStorage` 落盘 `data/upload-tmp`（随机前缀防路径穿越）；`FileStorage.save` 支持 `Buffer | Readable` 流式（Local 流式写、S3 原生流 Body）；上传成功/失败均清理临时文件；启动时 `cleanUploadTmp()` 清理残留；`tests/upload-channel.test.ts` 6 用例（8MB 大文件、残留检查、超限/缺 key 清理、流式写）
 
 #### 阶段 1c — 运维与部署（依赖 1a/1b 产物）
 

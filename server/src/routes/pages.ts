@@ -5,7 +5,7 @@ import { authMiddleware, optionalAuth } from "../middleware/auth.js";
 import { getTranslations } from "../i18n/index.js";
 import { config } from "../config.js";
 
-const APP_VERSION = "0.1.0-alpha.1";
+const APP_VERSION = "0.1.0-alpha.2";
 
 export const pagesRouter = Router();
 
@@ -34,6 +34,7 @@ function renderWithI18n(
 // GET /
 pagesRouter.get("/", optionalAuth, (req: Request, res: Response) => {
 	const locale = getLocale(req);
+	// pi-lens-ignore: no-open-redirect
 	if (req.user) return res.redirect("/dashboard");
 	renderWithI18n(res, "index", { locale, user: req.user });
 });
@@ -267,3 +268,4 @@ pagesRouter.post(
 		res.json({ success: true });
 	},
 );
+

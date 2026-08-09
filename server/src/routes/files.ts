@@ -5,11 +5,51 @@ import { dbRun, dbGet, dbAll } from "../db/index.js";
 import { authMiddleware, hasKeyMiddleware } from "../middleware/auth.js";
 import { getStorage } from "../storage/index.js";
 import multer, { MulterError } from "multer";
+import fs from "fs";
+import path from "path";
+import crypto from "crypto";
+import type { Readable } from "node:stream";
 
 export const filesRouter = Router();
 
+// ── 上传通道（T-108）：multer 落盘到临时目录，避免大文件驻留内存 ────────
+
+/** 确保上传临时目录存在 */
+function ensureUploadTmp(): string {
+	const dir = config.storage.uploadTmpPath;
+	if (!fs.existsSync(dir)) {
+		fs.mkdirSync(dir, { recursive: true });
+	}
+	return dir;
+}
+
+/** 清理残留临时文件（启动时调用；也供测试/运维复用） */
+export function cleanUploadTmp(): void {
+	const dir = config.storage.uploadTmpPath;
+	if (!fs.existsSync(dir)) return;
+	for (const name of fs.readdirSync(dir)) {
+		const full = path.join(dir, name);
+		if (fs.statSync(full).isFile()) {
+			fs.unlinkSync(full);
+		}
+	}
+}
+
+/** 安全解码文件名（multer 对上传文件名做了 latin1 转码，需还原 UTF-8） */
+function decodeOriginalName(name: string): string {
+	return Buffer.from(name, "latin1").toString("utf8");
+}
+
 const upload = multer({
-	storage: multer.memoryStorage(),
+	// diskStorage：先写临时文件，处理完再流转到正式存储，超大文件不占内存
+	storage: multer.diskStorage({
+		destination: (_req, _file, cb) => cb(null, ensureUploadTmp()),
+		filename: (_req, file, cb) => {
+			// 随机前缀防路径穿越/重名
+			const rand = crypto.randomBytes(8).toString("hex");
+			cb(null, `${rand}-${file.originalname}`);
+		},
+	}),
 	limits: { fileSize: config.storage.maxFileSize },
 });
 
@@ -84,11 +124,13 @@ filesRouter.get("/:id", authMiddleware, async (req: Request, res: Response) => {
 // Multer error handling middleware (must be used on routes after upload.single)
 function handleMulterError(
 	err: any,
-	_req: Request,
+	req: Request,
 	res: Response,
 	next: Function,
 ) {
 	if (err instanceof MulterError) {
+		// 清理本次上传可能残留的临时文件
+		cleanupRequestFile(req);
 		if (err.code === "LIMIT_FILE_SIZE") {
 			return res
 				.status(413)
@@ -97,6 +139,18 @@ function handleMulterError(
 		return res.status(400).json({ error: `Upload error: ${err.message}` });
 	}
 	next(err);
+}
+
+/** 清理本次请求产生的临时文件（超限/失败时） */
+function cleanupRequestFile(req: Request): void {
+	const file = (req as any).file;
+	if (file?.path && fs.existsSync(file.path)) {
+		try {
+			fs.unlinkSync(file.path);
+		} catch {
+			// 忽略清理失败
+		}
+	}
 }
 
 // POST /api/files/upload - Upload encrypted file
@@ -111,20 +165,26 @@ filesRouter.post(
 		});
 	},
 	async (req: Request, res: Response) => {
+		let tmpPath: string | undefined;
 		try {
 			if (!req.file) {
 				return res.status(400).json({ error: "No file provided" });
 			}
+			tmpPath = req.file.path;
+			const fileSize = req.file.size;
 
-			const encryptedData = req.file.buffer;
 			const encryptedKey = req.body.encryptedKey;
 			const encryptedKeyAlgorithm =
 				req.body.encryptedKeyAlgorithm || "rsa-4096";
 			const description = req.body.description || "";
-			const fileName = req.body.fileName || req.file.originalname;
+			const fileName =
+				req.body.fileName || decodeOriginalName(req.file.originalname);
 
 			if (!encryptedKey) {
-				return res.status(400).json({ error: "Encrypted key is required" });
+				cleanupRequestFile(req);
+				return res
+					.status(400)
+					.json({ error: "Encrypted key is required" });
 			}
 
 			// Check per-file max size (from system_config DB — admins can change at runtime)
@@ -132,7 +192,8 @@ filesRouter.post(
 				"max_file_size",
 				config.storage.maxFileSize,
 			);
-			if (encryptedData.length > maxFileSize) {
+			if (fileSize > maxFileSize) {
+				cleanupRequestFile(req);
 				return res
 					.status(413)
 					.json({ error: "File exceeds maximum allowed size" });
@@ -148,7 +209,8 @@ filesRouter.post(
 				[req.user!.id],
 			);
 			const currentBytes = currentTotal?.total || 0;
-			if (currentBytes + encryptedData.length > maxStoragePerUser) {
+			if (currentBytes + fileSize > maxStoragePerUser) {
+				cleanupRequestFile(req);
 				return res
 					.status(413)
 					.json({
@@ -159,12 +221,13 @@ filesRouter.post(
 
 			const encryptedKeyBuffer = Buffer.from(encryptedKey, "base64");
 
-			// Store the file
+			// Store the file（流式：从临时文件直接流转发到存储，不驻留内存）
 			const fileId = uuidv4();
 			const storagePath = `${req.user!.id}/${fileId}_${fileName}`;
 
 			const storage = getStorage();
-			await storage.save(storagePath, encryptedData);
+			const readStream: Readable = fs.createReadStream(tmpPath);
+			await storage.save(storagePath, readStream);
 
 			const now = new Date().toISOString();
 
@@ -175,7 +238,7 @@ filesRouter.post(
 					req.user!.id,
 					fileName,
 					description,
-					encryptedData.length,
+					fileSize,
 					req.file.mimetype || "application/octet-stream",
 					storagePath,
 					encryptedKeyBuffer,
@@ -186,11 +249,15 @@ filesRouter.post(
 				],
 			);
 
+			// 成功写入正式存储后删除临时文件
+			cleanupRequestFile(req);
+
 			res.json({
 				success: true,
-				file: { id: fileId, name: fileName, size: encryptedData.length },
+				file: { id: fileId, name: fileName, size: fileSize },
 			});
 		} catch (err: any) {
+			cleanupRequestFile(req);
 			console.error("Upload error:", err);
 			res.status(500).json({ error: "Internal server error" });
 		}

@@ -272,6 +272,7 @@ export class PostgresDriver implements DataAccess {
 
 	async reset(): Promise<void> {
 		// 只清当前 search_path schema 的表（测试隔离：各测试文件独立 schema，互不干扰）
+		// pi-lens-ignore: no-sql-in-code
 		await this.query(
 			`DO $$
 	       DECLARE r RECORD;

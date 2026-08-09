@@ -37,11 +37,23 @@ export const config = {
 
 	// File storage
 	storage: {
-		type: process.env.STORAGE_TYPE || "local",
+		type: process.env.STORAGE_TYPE || "local", // local | s3
 		localPath:
 			process.env.STORAGE_LOCAL_PATH ||
 			path.join(__dirname, "..", "data", "files"),
+		uploadTmpPath:
+			process.env.STORAGE_UPLOAD_TMP ||
+			path.join(__dirname, "..", "data", "upload-tmp"),
 		maxFileSize: parseInt(process.env.MAX_FILE_SIZE || "1073741824", 10), // 1GB default
+		// S3 兼容存储（DigitalOcean Spaces / MinIO）
+		s3: {
+			endpoint: process.env.S3_ENDPOINT || "", // 如 https://sgp1.digitaloceanspaces.com 或 http://localhost:9000
+			bucket: process.env.S3_BUCKET || "cista",
+			region: process.env.S3_REGION || "us-east-1",
+			accessKeyId: process.env.S3_ACCESS_KEY_ID || "",
+			secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || "",
+			forcePathStyle: process.env.S3_FORCE_PATH_STYLE !== "false", // DO Spaces/MinIO 用 path style
+		},
 	},
 
 	// Share code

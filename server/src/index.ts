@@ -9,7 +9,7 @@ import { runMigrations } from "./db/migrate.js";
 import { apiLimiter } from "./middleware/rateLimit.js";
 import { authRouter } from "./routes/auth.js";
 import { keysRouter } from "./routes/keys.js";
-import { filesRouter } from "./routes/files.js";
+import { filesRouter, cleanUploadTmp } from "./routes/files.js";
 import { sharesRouter } from "./routes/shares.js";
 import { adminRouter } from "./routes/admin.js";
 import { pagesRouter } from "./routes/pages.js";
@@ -75,6 +75,7 @@ app.use(
 // Initialize and start (skip listening in test mode)
 async function start() {
 	try {
+		cleanUploadTmp(); // 清理上次运行残留的上传临时文件
 		await initDb();
 		await runMigrations();
 		if (config.nodeEnv === "test") {
@@ -106,7 +107,6 @@ async function shutdown() {
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 
-start();
 start();
 
 export default app;

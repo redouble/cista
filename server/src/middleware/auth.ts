@@ -47,6 +47,7 @@ export function authMiddleware(
 	} catch {
 		if (req.headers.accept?.includes("text/html")) {
 			res.clearCookie("token");
+			// pi-lens-ignore: no-open-redirect
 			return res.redirect("/login");
 		}
 		return res.status(401).json({ error: "Invalid or expired token" });
