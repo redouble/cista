@@ -55,36 +55,41 @@
 
 #### 阶段 1a — 数据层（最大风险，先啃）
 
-**T-101 数据访问接口抽象** `[P0] [依赖: 无] [工作量: M]`
+**✅ T-101 数据访问接口抽象** `[P0] [依赖: 无] [工作量: M]`
 
 - 定义 `DataAccess` 接口：`dbGet / dbAll / dbRun / transaction<T>(fn)`
-- 新增 `db/index.ts` 改为导出接口实例（对外签名不变，routes 代码不动）
+- 新增 `db/index.ts` 改为导出接口实例（对外签名不变，routes 层仅增加 await）
 - 验收：现有 74 个测试全绿；接口被全部路由引用
+  - ✅ 2026-08-09 完成：`db/types.ts` 定义接口；`db/index.ts` 改为 DataAccess 门面；8 个引用文件全部接入 await
 
-**T-102 SQLite 驱动封装** `[P0] [依赖: T-101] [工作量: M]`
+**✅ T-102 SQLite 驱动封装** `[P0] [依赖: T-101] [工作量: M]`
 
 - 把 sql.js 现有逻辑（initDb/saveDb/dbAll/dbGet/dbRun）收拢为 `SqliteDriver implements DataAccess`
 - 保留 WAL、外键、落盘机制；事务实现
 - 验收：74 测试全绿；`saveDb` 行为不变
+  - ✅ 2026-08-09 完成：`db/drivers/sqlite.ts`（事务内不落盘、COMMIT 统一落盘）
 
-**T-103 PostgreSQL 驱动实现** `[P0] [依赖: T-101, T-102] [工作量: L]`
+**✅ T-103 PostgreSQL 驱动实现** `[P0] [依赖: T-101, T-102] [工作量: L]`
 
 - 引入 `pg`（连接池）；实现 `PostgresDriver implements DataAccess`
 - 方言适配：占位符 `?`→`$n`、布尔 `0/1`↔`BOOLEAN`、日期 TEXT↔TIMESTAMPTZ、BLOB↔BYTEA、`last_insert_rowid`→`RETURNING id`、UPSERT 语法差异
 - `DATABASE_URL` / `DB_TYPE` 环境变量切换
 - 验收：同一查询在 SQLite 与 PG 返回一致结果（契约测试）
+  - ✅ 2026-08-09 完成：`db/drivers/postgres.ts`（占位符重写、INSERT OR IGNORE/REPLACE 方言翻译、结果归一化、测试 schema 隔离）
 
-**T-104 版本化迁移机制** `[P0] [依赖: T-103] [工作量: L]`
+**✅ T-104 版本化迁移机制** `[P0] [依赖: T-103] [工作量: L]`
 
 - 现状 migrate.ts 是硬编码 `CREATE TABLE IF NOT EXISTS` + ALTER，替换为版本化迁移 runner（TS 迁移数组，含已执行记录表）
 - 现有 6 张表迁移到新机制，双方言 SQL；**已有 SQLite 数据必须可保留迁移**
 - 验收：全新库可迁移到最新版本；已有库无损升级；PG/SQLite 各跑一遍
+  - ✅ 2026-08-09 完成：`schema_migrations` 版本表 + 迁移数组（v1 baseline 幂等兼容老库）+ 方言感知列检测
 
-**T-105 测试双跑（SQLite + PostgreSQL）** `[P0] [依赖: T-103, T-104] [工作量: M]`
+**✅ T-105 测试双跑（SQLite + PostgreSQL）** `[P0] [依赖: T-103, T-104] [工作量: M]`
 
-- vitest 默认跑 SQLite；`DB_TYPE=postgres` 时跑 PG（测试用独立测试库）
+- vitest 默认跑 SQLite；`TEST_DB=postgres` 时跑 PG（测试用独立测试库）
 - CI（GitHub Actions）增加 postgres service 容器
 - 验收：全部测试在两种数据库上通过（CI 矩阵）
+  - ✅ 2026-08-09 完成：`tests/helpers/setup.ts` 双跑 helper（TEST_DB 切换 + PG 每文件独立 schema 并行隔离）；**89 个测试在 SQLite 与 PostgreSQL 16 上全部通过**；CI 矩阵归 T-113
 
 #### 阶段 1b — 存储层（可与 1a 并行）
 
@@ -258,4 +263,4 @@ T-108 (独立，可与 1b 并行)
 2. ✅ 海外市场：已确认
 3. ✅ 支付/定价：后置（M2 启动前需给出定价方案）
 4. ✅ M1/M2 执行分支：已确认均在 saas 分支完成（master 维持现状）
-5. ⏳ M1 启动顺序：按上文"推荐执行顺序"从 T-111/T-101 开始，是否同意？
+5. ✅ M1 启动顺序：已确认从 T-111/T-101 开始；2026-08-09 数据层 T-101~T-105 已完成并验证（SQLite + PG 双跑全绿）

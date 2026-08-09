@@ -1,24 +1,19 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
-import { initDb, saveDb, dbRun, dbGet, dbAll } from '../src/db/index.js';
-import { runMigrations } from '../src/db/migrate.js';
+import { dbRun, dbGet } from '../src/db/index.js';
 import { config } from '../src/config.js';
-import path from 'path';
-import fs from 'fs';
 import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
+import { setupTestDb, teardownTestDb } from './helpers/setup.js';
 
-// Override config to use test DB and storage
-const testDbPath = path.join(process.cwd(), 'data', 'integration-test.db');
-const testStoragePath = path.join(process.cwd(), 'data', 'integration-test-files');
-
+let testDbPath = '';
+let testStoragePath = '';
 let app: any;
 
 // Shared state
 let aliceCookies: string[] = [];
 let bobCookies: string[] = [];
 let adminCookies: string[] = [];
-let aliceUserId: string = '';
 let fileId: string = '';
 let shareCode: string = '';
 let shareId: string = '';
@@ -27,27 +22,20 @@ let unregShareCode: string = '';
 beforeAll(async () => {
   // Reset rate limit for tests silently
   process.env.NODE_ENV = 'test';
-
-  // Clean previous test data
-  if (fs.existsSync(testDbPath)) fs.unlinkSync(testDbPath);
-  if (fs.existsSync(testStoragePath)) fs.rmSync(testStoragePath, { recursive: true, force: true });
-  fs.mkdirSync(testStoragePath, { recursive: true });
-
-  (config.database as any).url = testDbPath;
-  (config.storage as any).localPath = testStoragePath;
   (config.rateLimit as any).max = 1000; // disable rate limiting for tests
 
-  await initDb();
-  await runMigrations();
+  const r = await setupTestDb('integration-test.db', 'integration-test-files');
+  testDbPath = r.dbPath;
+  testStoragePath = r.storagePath;
 
   // ⚠️ DEV-ONLY: Seed admin user for local development/testing.
   // Default credentials: admin@cista.local / Admin123!
   // CHANGE these via ADMIN_EMAIL / ADMIN_PASSWORD env vars in production.
-  const existingAdmin = dbGet('SELECT id FROM users WHERE email = ?', ['admin@cista.local']);
+  const existingAdmin = await dbGet('SELECT id FROM users WHERE email = ?', ['admin@cista.local']);
   if (!existingAdmin) {
     const now = new Date().toISOString();
     const passwordHash = await bcrypt.hash('Admin123!', config.password.bcryptRounds);
-    dbRun(
+    await dbRun(
       'INSERT INTO users (id, email, password_hash, display_name, role, is_active, locale, email_verified, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [uuidv4(), 'admin@cista.local', passwordHash, 'Admin', 'admin', 1, 'zh', 1, now, now]
     );
@@ -58,10 +46,8 @@ beforeAll(async () => {
   app = mod.default;
 });
 
-afterAll(() => {
-  saveDb();
-  if (fs.existsSync(testDbPath)) fs.unlinkSync(testDbPath);
-  if (fs.existsSync(testStoragePath)) fs.rmSync(testStoragePath, { recursive: true, force: true });
+afterAll(async () => {
+  await teardownTestDb(testStoragePath, testDbPath);
 });
 
 // ─── Auth API ───────────────────────────────────────────────────────────
@@ -75,10 +61,9 @@ describe('Auth API', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.message).toBeTruthy();
     // Manually verify email for test
-    const user = dbGet('SELECT id FROM users WHERE email = ?', ['alice@test.com']);
+    const user = await dbGet('SELECT id FROM users WHERE email = ?', ['alice@test.com']);
     expect(user).toBeTruthy();
-    aliceUserId = user.id;
-    dbRun('UPDATE users SET email_verified = 1, email_verification_token = \'\' WHERE id = ?', [user.id]);
+    await dbRun('UPDATE users SET email_verified = 1, email_verification_token = \'\' WHERE id = ?', [user!.id]);
   });
 
   it('should register bob', async () => {
@@ -88,9 +73,9 @@ describe('Auth API', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     // Manually verify email for test
-    const user = dbGet('SELECT id FROM users WHERE email = ?', ['bob@test.com']);
+    const user = await dbGet('SELECT id FROM users WHERE email = ?', ['bob@test.com']);
     expect(user).toBeTruthy();
-    dbRun('UPDATE users SET email_verified = 1, email_verification_token = \'\' WHERE id = ?', [user.id]);
+    await dbRun('UPDATE users SET email_verified = 1, email_verification_token = \'\' WHERE id = ?', [user!.id]);
   });
 
   it('should reject duplicate email', async () => {
@@ -120,7 +105,7 @@ describe('Auth API', () => {
       .send({ email: 'alice@test.com', password: 'AlicePass123' });
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    aliceCookies = res.headers['set-cookie'] || [];
+    aliceCookies = (res.headers['set-cookie'] as unknown as string[]) || [];
     expect(aliceCookies.length).toBeGreaterThan(0);
   });
 
@@ -129,7 +114,7 @@ describe('Auth API', () => {
       .post('/api/auth/login')
       .send({ email: 'bob@test.com', password: 'BobPass123' });
     expect(res.status).toBe(200);
-    bobCookies = res.headers['set-cookie'] || [];
+    bobCookies = (res.headers['set-cookie'] as unknown as string[]) || [];
   });
 
   it('should login admin (dev-only credentials)', async () => {
@@ -139,7 +124,7 @@ describe('Auth API', () => {
       .post('/api/auth/login')
       .send({ email: 'admin@cista.local', password: 'Admin123!' });
     expect(res.status).toBe(200);
-    adminCookies = res.headers['set-cookie'] || [];
+    adminCookies = (res.headers['set-cookie'] as unknown as string[]) || [];
   });
 
   it('should reject wrong password', async () => {
@@ -193,7 +178,7 @@ describe('Auth API', () => {
       .post('/api/auth/login')
       .send({ email: 'alice@test.com', password: 'NewAlice456' });
     expect(loginRes.status).toBe(200);
-    aliceCookies = loginRes.headers['set-cookie'] || [];
+    aliceCookies = (loginRes.headers['set-cookie'] as unknown as string[]) || [];
   });
 
   it('should create reset token on forgot-password', async () => {
@@ -706,7 +691,7 @@ describe('Locale API', () => {
       .post('/api/locale')
       .send({ locale: 'zh' });
     expect(res.status).toBe(200);
-    const setCookie = res.headers['set-cookie'] || [];
+    const setCookie = (res.headers['set-cookie'] as unknown as string[]) || [];
     expect(setCookie.some((c: string) => c.includes('locale=zh'))).toBe(true);
   });
 
@@ -715,7 +700,7 @@ describe('Locale API', () => {
       .post('/api/locale')
       .send({ locale: 'en' });
     expect(res.status).toBe(200);
-    const setCookie = res.headers['set-cookie'] || [];
+    const setCookie = (res.headers['set-cookie'] as unknown as string[]) || [];
     expect(setCookie.some((c: string) => c.includes('locale=en'))).toBe(true);
   });
 });
@@ -751,12 +736,12 @@ describe('Cleanup', () => {
       .send({ email: 'deleteme@test.com', password: 'DeleteMe123' });
 
     // Manually verify email for test
-    dbRun('UPDATE users SET email_verified = 1, email_verification_token = \'\' WHERE email = ?', ['deleteme@test.com']);
+    await dbRun('UPDATE users SET email_verified = 1, email_verification_token = \'\' WHERE email = ?', ['deleteme@test.com']);
 
     const loginRes = await request(app)
       .post('/api/auth/login')
       .send({ email: 'deleteme@test.com', password: 'DeleteMe123' });
-    const delCookies = loginRes.headers['set-cookie'] || [];
+    const delCookies = (loginRes.headers['set-cookie'] as unknown as string[]) || [];
 
     const res = await request(app)
       .delete('/api/auth/account')

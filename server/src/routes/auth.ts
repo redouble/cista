@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
@@ -29,7 +29,7 @@ authRouter.post('/register', async (req: Request, res: Response) => {
     const email = data.email.toLowerCase();
 
     // Check if email already exists
-    const existing = dbGet('SELECT id FROM users WHERE email = ?', [email]);
+    const existing = await dbGet('SELECT id FROM users WHERE email = ?', [email]);
     if (existing) {
       return res.status(400).json({ error: 'This email is already registered' });
     }
@@ -42,7 +42,7 @@ authRouter.post('/register', async (req: Request, res: Response) => {
     const verificationToken = uuidv4();
     const verificationExpires = new Date(Date.now() + config.emailVerification.tokenExpiresInMs).toISOString();
 
-    dbRun(
+    await dbRun(
       'INSERT INTO users (id, email, password_hash, display_name, role, is_active, locale, email_verified, email_verification_token, email_verification_expires, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [userId, email, passwordHash, '', 'user', 1, req.cookies?.locale || 'zh', 0, verificationToken, verificationExpires, now, now]
     );
@@ -77,14 +77,14 @@ authRouter.post('/register', async (req: Request, res: Response) => {
 });
 
 // GET /api/auth/verify-email?token=xxx
-authRouter.get('/verify-email', (req: Request, res: Response) => {
+authRouter.get('/verify-email', async (req: Request, res: Response) => {
   try {
     const { token } = req.query;
     if (!token || typeof token !== 'string') {
       return res.status(400).json({ error: 'Verification token is required' });
     }
 
-    const user = dbGet('SELECT id, email, email_verified, email_verification_expires FROM users WHERE email_verification_token = ?', [token]);
+    const user = await dbGet('SELECT id, email, email_verified, email_verification_expires FROM users WHERE email_verification_token = ?', [token]);
     if (!user) {
       return res.status(400).json({ error: 'Invalid or expired verification token' });
     }
@@ -98,7 +98,7 @@ authRouter.get('/verify-email', (req: Request, res: Response) => {
     }
 
     const now = new Date().toISOString();
-    dbRun(
+    await dbRun(
       'UPDATE users SET email_verified = 1, email_verification_token = \'\', email_verification_expires = \'\', updated_at = ? WHERE id = ?',
       [now, user.id]
     );
@@ -116,7 +116,7 @@ authRouter.post('/login', authLimiter, async (req: Request, res: Response) => {
     const data = loginSchema.parse(req.body);
     const email = data.email.toLowerCase();
 
-    const user = dbGet('SELECT * FROM users WHERE email = ?', [email]);
+    const user = await dbGet('SELECT * FROM users WHERE email = ?', [email]);
     if (!user) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
@@ -177,12 +177,12 @@ authRouter.get('/me', authMiddleware, (req: Request, res: Response) => {
 });
 
 // GET /api/auth/storage - Get current user's storage usage and limits
-authRouter.get('/storage', authMiddleware, (req: Request, res: Response) => {
-  const storageConfig = dbGet("SELECT value FROM system_config WHERE key = 'default_storage_per_user'");
+authRouter.get('/storage', authMiddleware, async (req: Request, res: Response) => {
+  const storageConfig = await dbGet("SELECT value FROM system_config WHERE key = 'default_storage_per_user'");
   const limitBytes = parseInt(storageConfig?.value || '1073741824', 10);
-  const maxFileSizeConfig = dbGet("SELECT value FROM system_config WHERE key = 'max_file_size'");
+  const maxFileSizeConfig = await dbGet("SELECT value FROM system_config WHERE key = 'max_file_size'");
   const fileMaxSize = parseInt(maxFileSizeConfig?.value || String(config.storage.maxFileSize), 10);
-  const usedResult = dbGet('SELECT COALESCE(SUM(size), 0) as total FROM files WHERE user_id = ?', [req.user!.id]);
+  const usedResult = await dbGet('SELECT COALESCE(SUM(size), 0) as total FROM files WHERE user_id = ?', [req.user!.id]);
   const usedBytes = usedResult?.total || 0;
 
   res.json({
@@ -204,14 +204,14 @@ authRouter.post('/change-password', authMiddleware, async (req: Request, res: Re
       return res.status(400).json({ error: `Password must be at least ${config.password.minLength} characters` });
     }
 
-    const user = dbGet('SELECT * FROM users WHERE id = ?', [req.user!.id]);
+    const user = await dbGet('SELECT * FROM users WHERE id = ?', [req.user!.id]);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
     const valid = await bcrypt.compare(currentPassword, user.password_hash);
     if (!valid) return res.status(401).json({ error: 'Current password is incorrect' });
 
     const passwordHash = await bcrypt.hash(newPassword, config.password.bcryptRounds);
-    dbRun('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?', [passwordHash, new Date().toISOString(), user.id]);
+    await dbRun('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?', [passwordHash, new Date().toISOString(), user.id]);
 
     res.json({ success: true });
   } catch (err) {
@@ -226,14 +226,14 @@ authRouter.post('/forgot-password', async (req: Request, res: Response) => {
     const { email } = req.body;
     if (!email) return res.status(400).json({ error: 'Email is required' });
 
-    const user = dbGet('SELECT id, locale FROM users WHERE email = ?', [email.toLowerCase()]);
+    const user = await dbGet('SELECT id, locale FROM users WHERE email = ?', [email.toLowerCase()]);
     const locale = (user?.locale || req.cookies?.locale || 'zh') as string;
 
     if (user) {
       const token = uuidv4();
       const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
-      dbRun(
+      await dbRun(
         'INSERT INTO password_reset_tokens (id, user_id, token, expires_at, created_at) VALUES (?, ?, ?, ?, ?)',
         [uuidv4(), user.id, token, expiresAt, new Date().toISOString()]
       );
@@ -264,17 +264,17 @@ authRouter.post('/reset-password', async (req: Request, res: Response) => {
       return res.status(400).json({ error: `Password must be at least ${config.password.minLength} characters` });
     }
 
-    const resetToken = dbGet('SELECT * FROM password_reset_tokens WHERE token = ?', [token]);
+    const resetToken = await dbGet('SELECT * FROM password_reset_tokens WHERE token = ?', [token]);
     if (!resetToken) return res.status(400).json({ error: 'Invalid or expired reset token' });
 
     if (new Date(resetToken.expires_at) < new Date()) {
-      dbRun('DELETE FROM password_reset_tokens WHERE id = ?', [resetToken.id]);
+      await dbRun('DELETE FROM password_reset_tokens WHERE id = ?', [resetToken.id]);
       return res.status(400).json({ error: 'Reset token has expired' });
     }
 
     const passwordHash = await bcrypt.hash(password, config.password.bcryptRounds);
-    dbRun('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?', [passwordHash, new Date().toISOString(), resetToken.user_id]);
-    dbRun('DELETE FROM password_reset_tokens WHERE id = ?', [resetToken.id]);
+    await dbRun('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?', [passwordHash, new Date().toISOString(), resetToken.user_id]);
+    await dbRun('DELETE FROM password_reset_tokens WHERE id = ?', [resetToken.id]);
 
     res.json({ success: true });
   } catch (err) {
@@ -289,13 +289,13 @@ authRouter.delete('/account', authMiddleware, async (req: Request, res: Response
     const { password } = req.body;
     if (!password) return res.status(400).json({ error: 'Password is required to delete account' });
 
-    const user = dbGet('SELECT * FROM users WHERE id = ?', [req.user!.id]);
+    const user = await dbGet('SELECT * FROM users WHERE id = ?', [req.user!.id]);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
     const valid = await bcrypt.compare(password, user.password_hash);
     if (!valid) return res.status(401).json({ error: 'Password is incorrect' });
 
-    dbRun('DELETE FROM users WHERE id = ?', [user.id]);
+    await dbRun('DELETE FROM users WHERE id = ?', [user.id]);
     res.clearCookie('token');
     res.json({ success: true });
   } catch (err) {

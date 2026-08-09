@@ -1,17 +1,49 @@
-import { initDb, saveDb } from './index.js';
-import { config } from '../config.js';
-import fs from 'fs';
-import path from 'path';
+import { config } from "../config.js";
+import fs from "fs";
+import type { DataAccess } from "./types.js";
+import { getDb } from "./index.js";
 
-export async function runMigrations() {
-  const db = await initDb();
+/**
+ * 版本化迁移机制（T-104）
+ *
+ * - 迁移按 version 升序执行，每条在独立事务中运行并记录到 schema_migrations 表
+ * - 老库兼容：v1 baseline 采用幂等写法（CREATE TABLE IF NOT EXISTS + 条件 ALTER），
+ *   首次执行会自动建表；已存在的旧库同样安全
+ * - 方言感知：列检测在 SQLite 走 PRAGMA、PostgreSQL 走 information_schema
+ */
 
-  // Ensure file storage directory exists
-  if (!fs.existsSync(config.storage.localPath)) {
-    fs.mkdirSync(config.storage.localPath, { recursive: true });
-  }
+interface Migration {
+	version: number;
+	name: string;
+	up: (da: DataAccess) => Promise<void>;
+}
 
-  db.run(`
+/** 获取表的所有列名（方言感知） */
+async function tableColumns(da: DataAccess, table: string): Promise<string[]> {
+	if (da.dialect === "sqlite") {
+		const rows = await da.dbAll<{ name: string }>(
+			`PRAGMA table_info(${table})`,
+		);
+		return rows.map((r) => r.name);
+	}
+	const rows = await da.dbAll<{ column_name: string }>(
+		"SELECT column_name FROM information_schema.columns WHERE table_name = ? ORDER BY ordinal_position",
+		[table],
+	);
+	return rows.map((r) => r.column_name);
+}
+
+/** v1: 初始 schema（对应旧版 migrate.ts 的全部建表逻辑） */
+async function baseline(da: DataAccess): Promise<void> {
+	// Ensure file storage directory exists
+	if (!fs.existsSync(config.storage.localPath)) {
+		fs.mkdirSync(config.storage.localPath, { recursive: true });
+	}
+
+	// BLOB → BYTEA（PostgreSQL 方言）
+	const blobType = da.dialect === "postgres" ? "BYTEA" : "BLOB";
+
+	await da.dbRun(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       email TEXT NOT NULL UNIQUE,
@@ -28,29 +60,39 @@ export async function runMigrations() {
     )
   `);
 
-  // Migration: add email verification columns to existing users table
-  const pragma = db.exec("PRAGMA table_info('users')");
-  const existingColumns = pragma[0]?.values.map((v: any[]) => v[1] as string) || [];
-  const columnJustAdded = !existingColumns.includes('email_verified');
-  if (columnJustAdded) {
-    db.run("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0");
-  }
-  if (!existingColumns.includes('email_verification_token')) {
-    db.run("ALTER TABLE users ADD COLUMN email_verification_token TEXT DEFAULT ''");
-  }
-  if (!existingColumns.includes('email_verification_expires')) {
-    db.run("ALTER TABLE users ADD COLUMN email_verification_expires TEXT DEFAULT ''");
-  }
-  // Auto-verify existing users who were created before email verification feature
-  if (columnJustAdded) {
-    const count = db.exec("SELECT COUNT(*) as cnt FROM users WHERE email_verified = 0")[0]?.values[0]?.[0] || 0;
-    if (count > 0) {
-      db.run("UPDATE users SET email_verified = 1 WHERE email_verified = 0");
-      console.log(`  → Auto-verified ${count} existing user(s)`);
-    }
-  }
+	// Migration: add email verification columns to existing users table
+	const existingColumns = await tableColumns(da, "users");
+	const columnJustAdded = !existingColumns.includes("email_verified");
+	if (columnJustAdded) {
+		await da.dbRun(
+			"ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0",
+		);
+	}
+	if (!existingColumns.includes("email_verification_token")) {
+		await da.dbRun(
+			"ALTER TABLE users ADD COLUMN email_verification_token TEXT DEFAULT ''",
+		);
+	}
+	if (!existingColumns.includes("email_verification_expires")) {
+		await da.dbRun(
+			"ALTER TABLE users ADD COLUMN email_verification_expires TEXT DEFAULT ''",
+		);
+	}
+	// Auto-verify existing users who were created before email verification feature
+	if (columnJustAdded) {
+		const count = await da.dbGet<{ cnt: number }>(
+			"SELECT COUNT(*) as cnt FROM users WHERE email_verified = 0",
+		);
+		const n = count?.cnt || 0;
+		if (n > 0) {
+			await da.dbRun(
+				"UPDATE users SET email_verified = 1 WHERE email_verified = 0",
+			);
+			console.log(`  → Auto-verified ${n} existing user(s)`);
+		}
+	}
 
-  db.run(`
+	await da.dbRun(`
     CREATE TABLE IF NOT EXISTS user_keys (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -62,7 +104,7 @@ export async function runMigrations() {
     )
   `);
 
-  db.run(`
+	await da.dbRun(`
     CREATE TABLE IF NOT EXISTS files (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -71,7 +113,7 @@ export async function runMigrations() {
       size INTEGER NOT NULL,
       mime_type TEXT DEFAULT 'application/octet-stream',
       storage_path TEXT NOT NULL,
-      encrypted_key BLOB NOT NULL,
+      encrypted_key ${blobType} NOT NULL,
       encrypted_key_algorithm TEXT NOT NULL,
       file_hash TEXT DEFAULT '',
       created_at TEXT NOT NULL,
@@ -79,7 +121,7 @@ export async function runMigrations() {
     )
   `);
 
-  db.run(`
+	await da.dbRun(`
     CREATE TABLE IF NOT EXISTS share_codes (
       id TEXT PRIMARY KEY,
       file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,
@@ -87,8 +129,8 @@ export async function runMigrations() {
       created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       share_type TEXT NOT NULL DEFAULT 'registered' CHECK(share_type IN ('registered', 'unregistered')),
       target_email TEXT DEFAULT '',
-      encrypted_dek BLOB NOT NULL,
-      temp_private_key_encrypted BLOB DEFAULT '',
+      encrypted_dek ${blobType} NOT NULL,
+      temp_private_key_encrypted ${blobType} DEFAULT '',
       expires_at TEXT DEFAULT '',
       max_downloads INTEGER NOT NULL DEFAULT 5,
       download_count INTEGER NOT NULL DEFAULT 0,
@@ -97,7 +139,7 @@ export async function runMigrations() {
     )
   `);
 
-  db.run(`
+	await da.dbRun(`
     CREATE TABLE IF NOT EXISTS password_reset_tokens (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -107,23 +149,74 @@ export async function runMigrations() {
     )
   `);
 
-  db.run(`
+	await da.dbRun(`
     CREATE TABLE IF NOT EXISTS system_config (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     )
   `);
 
-  // Insert default system config (env vars take precedence, then fall back to hardcoded defaults)
-  const insertConfig = db.prepare('INSERT OR IGNORE INTO system_config (key, value) VALUES (?, ?)');
-  insertConfig.run(['max_file_size', process.env.MAX_FILE_SIZE || '1073741824']);
-  insertConfig.run(['share_code_length', process.env.SHARE_CODE_LENGTH || '8']);
-  insertConfig.run(['share_code_expiry_days', process.env.SHARE_CODE_EXPIRY_DAYS || '7']);
-  insertConfig.run(['share_code_max_downloads', process.env.SHARE_CODE_MAX_DOWNLOADS || '5']);
-  insertConfig.run(['default_storage_per_user', process.env.DEFAULT_STORAGE_PER_USER || '1073741824']);
-  insertConfig.free();
+	// Insert default system config (env vars take precedence, then fall back to hardcoded defaults)
+	const defaults: Array<[string, string]> = [
+		["max_file_size", process.env.MAX_FILE_SIZE || "1073741824"],
+		["share_code_length", process.env.SHARE_CODE_LENGTH || "8"],
+		["share_code_expiry_days", process.env.SHARE_CODE_EXPIRY_DAYS || "7"],
+		["share_code_max_downloads", process.env.SHARE_CODE_MAX_DOWNLOADS || "5"],
+		[
+			"default_storage_per_user",
+			process.env.DEFAULT_STORAGE_PER_USER || "1073741824",
+		],
+	];
+	for (const [key, value] of defaults) {
+		// INSERT OR IGNORE 由 PG 驱动自动翻译为 ON CONFLICT DO NOTHING
+		await da.dbRun(
+			"INSERT OR IGNORE INTO system_config (key, value) VALUES (?, ?)",
+			[key, value],
+		);
+	}
+}
 
-  saveDb();
+/** 全部迁移（按 version 升序；新增迁移在此追加） */
+const migrations: Migration[] = [
+	{ version: 1, name: "baseline", up: baseline },
+];
 
-  console.log('✅ Database migrations completed successfully.');
+/**
+ * 执行所有未应用的迁移。
+ * 返回本次应用的迁移名列表（无新迁移时为空数组）。
+ */
+export async function runMigrations(): Promise<string[]> {
+	const da = getDb();
+
+	await da.dbRun(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      applied_at TEXT NOT NULL
+    )
+  `);
+
+	const appliedRows = await da.dbAll<{ version: number }>(
+		"SELECT version FROM schema_migrations",
+	);
+	const applied = new Set(appliedRows.map((r) => r.version));
+	const appliedNames: string[] = [];
+
+	const pending = migrations
+		.filter((m) => !applied.has(m.version))
+		.sort((a, b) => a.version - b.version);
+	for (const m of pending) {
+		await da.transaction(async (tx) => {
+			await m.up(tx);
+			await tx.dbRun(
+				"INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+				[m.version, m.name, new Date().toISOString()],
+			);
+		});
+		appliedNames.push(`${m.version}:${m.name}`);
+		console.log(`  → Migration ${m.version} (${m.name}) applied`);
+	}
+
+	console.log("✅ Database migrations completed successfully.");
+	return appliedNames;
 }

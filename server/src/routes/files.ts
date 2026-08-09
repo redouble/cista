@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { config } from '../config.js';
 import { dbRun, dbGet, dbAll } from '../db/index.js';
@@ -14,17 +14,17 @@ const upload = multer({
 });
 
 // Helper: read a numeric system_config value
-function getConfigValue(key: string, fallback: number): number {
-  const row = dbGet('SELECT value FROM system_config WHERE key = ?', [key]);
+async function getConfigValue(key: string, fallback: number): Promise<number> {
+  const row = await dbGet('SELECT value FROM system_config WHERE key = ?', [key]);
   return parseInt(row?.value || String(fallback), 10);
 }
 
 // GET /api/files - List user's files
-filesRouter.get('/', authMiddleware, (req: Request, res: Response) => {
-  const userFiles = dbAll('SELECT id, name, description, size, mime_type, encrypted_key_algorithm, created_at FROM files WHERE user_id = ? ORDER BY created_at DESC', [req.user!.id]);
+filesRouter.get('/', authMiddleware, async (req: Request, res: Response) => {
+  const userFiles = await dbAll('SELECT id, name, description, size, mime_type, encrypted_key_algorithm, created_at FROM files WHERE user_id = ? ORDER BY created_at DESC', [req.user!.id]);
 
-  const enriched = userFiles.map((f: any) => {
-    const codes = dbAll('SELECT id, code, is_active FROM share_codes WHERE file_id = ?', [f.id]);
+  const enriched = await Promise.all(userFiles.map(async (f: any) => {
+    const codes = await dbAll('SELECT id, code, is_active, download_count FROM share_codes WHERE file_id = ?', [f.id]);
     const totalDownloads = codes.reduce((sum: number, c: any) => sum + (c.download_count || 0), 0);
     return {
       id: f.id,
@@ -38,17 +38,17 @@ filesRouter.get('/', authMiddleware, (req: Request, res: Response) => {
       shareCount: codes.length,
       totalDownloads,
     };
-  });
+  }));
 
   res.json({ files: enriched });
 });
 
 // GET /api/files/:id - Get file details
-filesRouter.get('/:id', authMiddleware, (req: Request, res: Response) => {
-  const file = dbGet('SELECT * FROM files WHERE id = ? AND user_id = ?', [req.params.id, req.user!.id]);
+filesRouter.get('/:id', authMiddleware, async (req: Request, res: Response) => {
+  const file = await dbGet('SELECT * FROM files WHERE id = ? AND user_id = ?', [req.params.id, req.user!.id]);
   if (!file) return res.status(404).json({ error: 'File not found' });
 
-  const codes = dbAll('SELECT * FROM share_codes WHERE file_id = ?', [file.id]);
+  const codes = await dbAll('SELECT * FROM share_codes WHERE file_id = ?', [file.id]);
 
   res.json({
     file: {
@@ -97,14 +97,14 @@ filesRouter.post('/upload', authMiddleware, hasKeyMiddleware, (req, res, next) =
     }
 
     // Check per-file max size (from system_config DB — admins can change at runtime)
-    const maxFileSize = getConfigValue('max_file_size', config.storage.maxFileSize);
+    const maxFileSize = await getConfigValue('max_file_size', config.storage.maxFileSize);
     if (encryptedData.length > maxFileSize) {
       return res.status(413).json({ error: 'File exceeds maximum allowed size' });
     }
 
     // Check per-user storage limit (from system_config DB)
-    const maxStoragePerUser = getConfigValue('default_storage_per_user', 1073741824);
-    const currentTotal = dbGet('SELECT COALESCE(SUM(size), 0) as total FROM files WHERE user_id = ?', [req.user!.id]);
+    const maxStoragePerUser = await getConfigValue('default_storage_per_user', 1073741824);
+    const currentTotal = await dbGet('SELECT COALESCE(SUM(size), 0) as total FROM files WHERE user_id = ?', [req.user!.id]);
     const currentBytes = currentTotal?.total || 0;
     if (currentBytes + encryptedData.length > maxStoragePerUser) {
       return res.status(413).json({ error: 'Storage limit exceeded. Please delete some files before uploading.' });
@@ -121,7 +121,7 @@ filesRouter.post('/upload', authMiddleware, hasKeyMiddleware, (req, res, next) =
 
     const now = new Date().toISOString();
 
-    dbRun(
+    await dbRun(
       'INSERT INTO files (id, user_id, name, description, size, mime_type, storage_path, encrypted_key, encrypted_key_algorithm, file_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [fileId, req.user!.id, fileName, description, encryptedData.length, req.file.mimetype || 'application/octet-stream', storagePath, encryptedKeyBuffer, encryptedKeyAlgorithm, '', now, now]
     );
@@ -136,15 +136,15 @@ filesRouter.post('/upload', authMiddleware, hasKeyMiddleware, (req, res, next) =
 // DELETE /api/files/:id - Delete a file
 filesRouter.delete('/:id', authMiddleware, async (req: Request, res: Response) => {
   try {
-    const file = dbGet('SELECT * FROM files WHERE id = ? AND user_id = ?', [req.params.id, req.user!.id]);
+    const file = await dbGet('SELECT * FROM files WHERE id = ? AND user_id = ?', [req.params.id, req.user!.id]);
     if (!file) return res.status(404).json({ error: 'File not found' });
 
     const storage = getStorage();
     await storage.delete(file.storage_path);
 
     // Delete related share codes and file
-    dbRun('DELETE FROM share_codes WHERE file_id = ?', [file.id]);
-    dbRun('DELETE FROM files WHERE id = ?', [file.id]);
+    await dbRun('DELETE FROM share_codes WHERE file_id = ?', [file.id]);
+    await dbRun('DELETE FROM files WHERE id = ?', [file.id]);
 
     res.json({ success: true });
   } catch (err) {
@@ -156,7 +156,7 @@ filesRouter.delete('/:id', authMiddleware, async (req: Request, res: Response) =
 // GET /api/files/download/:id - Download a file
 filesRouter.get('/download/:id', authMiddleware, async (req: Request, res: Response) => {
   try {
-    const file = dbGet('SELECT * FROM files WHERE id = ?', [req.params.id]);
+    const file = await dbGet('SELECT * FROM files WHERE id = ?', [req.params.id]);
     if (!file) return res.status(404).json({ error: 'File not found' });
 
     const storage = getStorage();

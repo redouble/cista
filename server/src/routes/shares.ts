@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import crypto from 'crypto';
 import { dbRun, dbGet, dbAll } from '../db/index.js';
@@ -18,11 +18,11 @@ function generateCode(length: number): string {
   return code;
 }
 
-function generateUniqueCode(length: number): string {
+async function generateUniqueCode(length: number): Promise<string> {
   let code: string;
   do {
     code = generateCode(length);
-  } while (dbGet('SELECT id FROM share_codes WHERE code = ?', [code]));
+  } while (await dbGet('SELECT id FROM share_codes WHERE code = ?', [code]));
   return code;
 }
 
@@ -38,26 +38,26 @@ export async function generateShareCode(
     maxDownloads?: number;
   }
 ): Promise<string> {
-  const configRow = dbGet('SELECT value FROM system_config WHERE key = ?', ['share_code_length']);
+  const configRow = await dbGet('SELECT value FROM system_config WHERE key = ?', ['share_code_length']);
   const codeLength = configRow ? parseInt(configRow.value) : 8;
-  const code = generateUniqueCode(codeLength);
+  const code = await generateUniqueCode(codeLength);
 
-  const file = dbGet('SELECT * FROM files WHERE id = ?', [fileId]);
+  const file = await dbGet('SELECT * FROM files WHERE id = ?', [fileId]);
   if (!file) throw new Error('File not found');
 
   const encryptedDek = options?.encryptedDek || file.encrypted_key;
 
-  const expiryRow = dbGet('SELECT value FROM system_config WHERE key = ?', ['share_code_expiry_days']);
+  const expiryRow = await dbGet('SELECT value FROM system_config WHERE key = ?', ['share_code_expiry_days']);
   const defaultExpiryDays = expiryRow ? parseInt(expiryRow.value) : 7;
   const expiresAt = options?.expiresAt
     ? options.expiresAt
     : new Date(Date.now() + defaultExpiryDays * 24 * 60 * 60 * 1000).toISOString();
 
-  const downloadsRow = dbGet('SELECT value FROM system_config WHERE key = ?', ['share_code_max_downloads']);
+  const downloadsRow = await dbGet('SELECT value FROM system_config WHERE key = ?', ['share_code_max_downloads']);
   const defaultMaxDownloads = downloadsRow ? parseInt(downloadsRow.value) : 5;
   const maxDownloads = options?.maxDownloads || defaultMaxDownloads;
 
-  dbRun(
+  await dbRun(
     'INSERT INTO share_codes (id, file_id, code, created_by, share_type, target_email, encrypted_dek, temp_private_key_encrypted, expires_at, max_downloads, download_count, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)',
     [
       uuidv4(), fileId, code, createdBy, shareType, '',
@@ -82,14 +82,14 @@ sharesRouter.post('/generate', authMiddleware, async (req: Request, res: Respons
       return res.status(400).json({ error: 'Invalid share type' });
     }
 
-    const file = dbGet('SELECT * FROM files WHERE id = ? AND user_id = ?', [fileId, req.user!.id]);
+    const file = await dbGet('SELECT * FROM files WHERE id = ? AND user_id = ?', [fileId, req.user!.id]);
     if (!file) return res.status(404).json({ error: 'File not found' });
 
     if (shareType === 'registered' && targetEmail) {
-      const targetUser = dbGet('SELECT id FROM users WHERE email = ?', [targetEmail.toLowerCase()]);
+      const targetUser = await dbGet('SELECT id FROM users WHERE email = ?', [targetEmail.toLowerCase()]);
       if (!targetUser) return res.status(404).json({ error: 'Target user not found' });
 
-      const targetKey = dbGet('SELECT id FROM user_keys WHERE user_id = ?', [targetUser.id]);
+      const targetKey = await dbGet('SELECT id FROM user_keys WHERE user_id = ?', [targetUser.id]);
       if (!targetKey) {
         return res.status(400).json({ error: 'Target user has not uploaded a public key yet' });
       }
@@ -113,8 +113,8 @@ sharesRouter.post('/generate', authMiddleware, async (req: Request, res: Respons
 });
 
 // GET /api/shares/mine
-sharesRouter.get('/mine', authMiddleware, (req: Request, res: Response) => {
-  const codes = dbAll(
+sharesRouter.get('/mine', authMiddleware, async (req: Request, res: Response) => {
+  const codes = await dbAll(
     `SELECT sc.id, sc.code, sc.file_id, sc.share_type, sc.target_email,
             sc.expires_at, sc.max_downloads, sc.download_count, sc.is_active, sc.created_at,
             f.name as file_name
@@ -128,19 +128,20 @@ sharesRouter.get('/mine', authMiddleware, (req: Request, res: Response) => {
   res.json({ codes });
 });
 
+
 // POST /api/shares/redeem
 sharesRouter.post('/redeem', optionalAuth, async (req: Request, res: Response) => {
   try {
     const { code } = req.body;
     if (!code) return res.status(400).json({ error: 'Share code is required' });
 
-    const share = dbGet('SELECT * FROM share_codes WHERE code = ?', [code.toUpperCase()]);
+    const share = await dbGet('SELECT * FROM share_codes WHERE code = ?', [code.toUpperCase()]);
     if (!share) return res.status(404).json({ error: 'Invalid share code' });
 
     if (!share.is_active) return res.status(400).json({ error: 'Share code has been revoked' });
 
     if (share.expires_at && new Date(share.expires_at) < new Date()) {
-      dbRun('UPDATE share_codes SET is_active = 0 WHERE id = ?', [share.id]);
+      await dbRun('UPDATE share_codes SET is_active = 0 WHERE id = ?', [share.id]);
       return res.status(400).json({ error: 'Share code has expired' });
     }
 
@@ -153,10 +154,10 @@ sharesRouter.post('/redeem', optionalAuth, async (req: Request, res: Response) =
       return res.status(401).json({ error: 'Please log in to redeem this share code' });
     }
 
-    const file = dbGet('SELECT * FROM files WHERE id = ?', [share.file_id]);
+    const file = await dbGet('SELECT * FROM files WHERE id = ?', [share.file_id]);
     if (!file) return res.status(404).json({ error: 'File not found' });
 
-    dbRun('UPDATE share_codes SET download_count = download_count + 1 WHERE id = ?', [share.id]);
+    await dbRun('UPDATE share_codes SET download_count = download_count + 1 WHERE id = ?', [share.id]);
 
     const storage = getStorage();
     const data = await storage.read(file.storage_path);
@@ -182,24 +183,25 @@ sharesRouter.post('/redeem', optionalAuth, async (req: Request, res: Response) =
 });
 
 // DELETE /api/shares/:id
-sharesRouter.delete('/:id', authMiddleware, (req: Request, res: Response) => {
-  const share = dbGet('SELECT id FROM share_codes WHERE id = ? AND created_by = ?', [req.params.id, req.user!.id]);
+sharesRouter.delete('/:id', authMiddleware, async (req: Request, res: Response) => {
+  const share = await dbGet('SELECT id FROM share_codes WHERE id = ? AND created_by = ?', [req.params.id, req.user!.id]);
   if (!share) return res.status(404).json({ error: 'Share code not found' });
 
-  dbRun('UPDATE share_codes SET is_active = 0 WHERE id = ?', [share.id]);
+  await dbRun('UPDATE share_codes SET is_active = 0 WHERE id = ?', [share.id]);
   res.json({ success: true });
 });
 
+
 // GET /api/shares/verify/:code
-sharesRouter.get('/verify/:code', (req: Request, res: Response) => {
-  const share = dbGet('SELECT * FROM share_codes WHERE code = ?', [req.params.code.toUpperCase()]);
+sharesRouter.get('/verify/:code', async (req: Request, res: Response) => {
+  const share = await dbGet('SELECT * FROM share_codes WHERE code = ?', [req.params.code.toUpperCase()]);
 
   if (!share) return res.json({ valid: false, reason: 'Code not found' });
   if (!share.is_active) return res.json({ valid: false, reason: 'Code has been revoked' });
   if (share.expires_at && new Date(share.expires_at) < new Date()) return res.json({ valid: false, reason: 'Code has expired' });
   if (share.download_count >= share.max_downloads) return res.json({ valid: false, reason: 'Download limit reached' });
 
-  const file = dbGet('SELECT name, size FROM files WHERE id = ?', [share.file_id]);
+  const file = await dbGet('SELECT name, size FROM files WHERE id = ?', [share.file_id]);
 
   res.json({
     valid: true,

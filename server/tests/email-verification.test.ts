@@ -1,43 +1,33 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
-import { initDb, saveDb, dbRun, dbGet } from '../src/db/index.js';
-import { runMigrations } from '../src/db/migrate.js';
+import { dbRun, dbGet } from '../src/db/index.js';
 import { config } from '../src/config.js';
-import path from 'path';
-import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 import bcrypt from 'bcryptjs';
-
-const testDbPath = path.join(process.cwd(), 'data', 'verify-test.db');
-const testStoragePath = path.join(process.cwd(), 'data', 'verify-test-files');
+import { setupTestDb, teardownTestDb } from './helpers/setup.js';
 
 let app: any;
 let testCookies: string[] = [];
+let testDbPath = '';
+let testStoragePath = '';
 
 beforeAll(async () => {
   process.env.NODE_ENV = 'test';
   process.env.PORT = '0'; // avoid port conflict with other tests
   process.env.BASE_URL = 'http://localhost:9999';
 
-  if (fs.existsSync(testDbPath)) fs.unlinkSync(testDbPath);
-  if (fs.existsSync(testStoragePath)) fs.rmSync(testStoragePath, { recursive: true, force: true });
-  fs.mkdirSync(testStoragePath, { recursive: true });
+  const r = await setupTestDb('verify-test.db', 'verify-test-files');
+  testDbPath = r.dbPath;
+  testStoragePath = r.storagePath;
 
-  (config.database as any).url = testDbPath;
-  (config.storage as any).localPath = testStoragePath;
   (config.emailVerification as any).baseUrl = 'http://localhost:9999';
-
-  await initDb();
-  await runMigrations();
 
   const mod = await import('../src/index.js');
   app = mod.default;
 });
 
-afterAll(() => {
-  saveDb();
-  if (fs.existsSync(testDbPath)) fs.unlinkSync(testDbPath);
-  if (fs.existsSync(testStoragePath)) fs.rmSync(testStoragePath, { recursive: true, force: true });
+afterAll(async () => {
+  await teardownTestDb(testStoragePath, testDbPath);
 });
 
 describe('Email Verification', () => {
@@ -55,11 +45,11 @@ describe('Email Verification', () => {
     // Should not set auth cookie
     expect(res.headers['set-cookie']).toBeUndefined();
     // User should exist with email_verified=0
-    const user = dbGet('SELECT id, email_verified, email_verification_token FROM users WHERE email = ?', [email]);
+    const user = await dbGet('SELECT id, email_verified, email_verification_token FROM users WHERE email = ?', [email]);
     expect(user).toBeTruthy();
-    expect(user.email_verified).toBe(0);
-    expect(user.email_verification_token).toBeTruthy();
-    verificationToken = user.email_verification_token;
+    expect(user!.email_verified).toBe(0);
+    expect(user!.email_verification_token).toBeTruthy();
+    verificationToken = user!.email_verification_token;
   });
 
   it('should reject login before verification', async () => {
@@ -89,9 +79,9 @@ describe('Email Verification', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     // Verify DB updated
-    const user = dbGet('SELECT email_verified, email_verification_token FROM users WHERE email = ?', [email]);
-    expect(user.email_verified).toBe(1);
-    expect(user.email_verification_token).toBe('');
+    const user = await dbGet('SELECT email_verified, email_verification_token FROM users WHERE email = ?', [email]);
+    expect(user!.email_verified).toBe(1);
+    expect(user!.email_verification_token).toBe('');
   });
 
   it('should reject repeated verification', async () => {
@@ -108,7 +98,7 @@ describe('Email Verification', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.user.email).toBe(email);
-    testCookies = res.headers['set-cookie'] || [];
+    testCookies = (res.headers['set-cookie'] as unknown as string[]) || [];
     expect(testCookies.length).toBeGreaterThan(0);
   });
 
@@ -130,15 +120,15 @@ describe('Email Verification - Expired Token', () => {
     await request(app)
       .post('/api/auth/register')
       .send({ email, password });
-    const user = dbGet('SELECT id, email_verification_token FROM users WHERE email = ?', [email]);
-    expect(user.email_verification_token).toBeTruthy();
-    expiredToken = user.email_verification_token;
+    const user = await dbGet('SELECT id, email_verification_token FROM users WHERE email = ?', [email]);
+    expect(user!.email_verification_token).toBeTruthy();
+    expiredToken = user!.email_verification_token;
   });
 
   it('should reject expired token', async () => {
     // Manually expire the token
     const pastDate = new Date(Date.now() - 1000).toISOString();
-    dbRun('UPDATE users SET email_verification_expires = ? WHERE email = ?', [pastDate, email]);
+    await dbRun('UPDATE users SET email_verification_expires = ? WHERE email = ?', [pastDate, email]);
     const res = await request(app)
       .get(`/api/auth/verify-email?token=${expiredToken}`);
     expect(res.status).toBe(400);
