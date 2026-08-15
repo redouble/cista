@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { config } from "../config.js";
 import fs from "fs";
 import type { DataAccess } from "./types.js";

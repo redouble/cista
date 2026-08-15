@@ -180,6 +180,8 @@ GRANT ALL PRIVILEGES ON DATABASE cista TO cista;
 NODE_ENV=production
 DB_TYPE=postgres
 DATABASE_URL=postgres://cista:choose-a-strong-password@<db-host>:5432/cista
+# DO Managed Databases enforce SSL. For pg v8.23+ append:
+#   ?uselibpqcompat=true&sslmode=require
 
 JWT_SECRET=<generate-a-long-random-string>   # e.g. openssl rand -hex 64
 BASE_URL=https://cista.example.com
@@ -213,6 +215,39 @@ npx tsx src/db/seed.ts       # creates the admin user
 npm run build
 NODE_ENV=production node dist/index.js
 ```
+
+Recommended: run under **pm2** behind an **nginx** reverse proxy.
+
+```bash
+# pm2 process management (auto-restart + boot persistence)
+npm i -g pm2
+pm2 start dist/index.js --name cista
+pm2 startup && pm2 save
+```
+
+nginx site (`/etc/nginx/sites-available/cista`), then symlink into `sites-enabled`:
+
+```nginx
+server {
+    listen 80;
+    server_name cista.example.com;
+    client_max_body_size 1100M;   # >= MAX_FILE_SIZE
+
+    location / {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_request_buffering off;   # stream large uploads
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+}
+```
+
+Then obtain TLS with `certbot --nginx -d cista.example.com`.
 
 #### 5. Verify
 

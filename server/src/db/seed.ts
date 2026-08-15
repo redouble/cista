@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { initDb, saveDb, dbRun, dbGet } from "./index.js";
 import bcrypt from "bcryptjs";
 import { v4 as uuidv4 } from "uuid";

@@ -177,6 +177,8 @@ GRANT ALL PRIVILEGES ON DATABASE cista TO cista;
 NODE_ENV=production
 DB_TYPE=postgres
 DATABASE_URL=postgres://cista:choose-a-strong-password@<db-host>:5432/cista
+# DO 托管数据库强制 SSL。pg v8.23+ 请追加：
+#   ?uselibpqcompat=true&sslmode=require
 
 JWT_SECRET=<生成一段长随机字符串>   # 如 openssl rand -hex 64
 BASE_URL=https://cista.example.com
@@ -210,6 +212,39 @@ npx tsx src/db/seed.ts       # 创建管理员用户
 npm run build
 NODE_ENV=production node dist/index.js
 ```
+
+推荐：用 **pm2** 进程守护，并通过 **nginx** 反向代理对外提供服务。
+
+```bash
+# pm2 进程管理（自动重启 + 开机自启）
+npm i -g pm2
+pm2 start dist/index.js --name cista
+pm2 startup && pm2 save
+```
+
+nginx 站点配置（`/etc/nginx/sites-available/cista`），然后软链到 `sites-enabled`：
+
+```nginx
+server {
+    listen 80;
+    server_name cista.example.com;
+    client_max_body_size 1100M;   # 需 >= MAX_FILE_SIZE
+
+    location / {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_request_buffering off;   # 大文件流式上传
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+}
+```
+
+随后用 `certbot --nginx -d cista.example.com` 申请 TLS 证书。
 
 #### 5. 验证
 

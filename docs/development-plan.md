@@ -142,6 +142,17 @@
 
 - 测试矩阵：sqlite + postgres；存储契约测试（minio service 模拟 DO Spaces 或 mock）
 - 验收：PR 全绿，矩阵覆盖双库双存储
+**✅ 生产部署（2026-08-15，pm2 + nginx，非 Docker）**
+
+- 目标服务器：DigitalOcean Droplet（134.209.13.96:5522，Ubuntu 24.04，共享主机）
+- 运行时：Node.js 20.20.2（NodeSource）+ pm2 进程守护（pm2 startup 开机自启）
+- 数据库：DO Managed PostgreSQL（cista 库，SSL 强制；连接串追加 ?uselibpqcompat=true&sslmode=require）
+- 对象存储：DO Spaces（cista-oss @ sfo3，STORAGE_TYPE=s3）
+- 反代：nginx cista.eonmyst.com → 127.0.0.1:3001（client_max_body_size 1100M，proxy_request_buffering off）；TLS 待 DNS 生效后用 certbot 申请
+- 构建修复：
+pm run build 增加 scripts/copy-assets.mjs 复制 EJS 视图到 dist/views；seed.ts/migrate.ts 补 import "dotenv/config"
+- 验证：迁移应用、管理员 seed、登录 200、Spaces put/get/delete 全通过
+- 待办：cista.eonmyst.com DNS A 记录（→ 134.209.13.96）尚未配置，生效后申请 HTTPS 证书
 
 ### M2 商业化核心（saas 分支执行；启动依赖定价/支付选型决策）
 
