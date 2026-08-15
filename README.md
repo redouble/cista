@@ -40,7 +40,7 @@ Generate RSA-4096 or RSA-2048 key pairs directly in your browser using the Web C
 
 ### 👥 Complete User Management
 
-Email-based registration and login, password reset flow, account deletion with all data cleanup, admin panel.
+Email-based registration and login (with email verification), password change with confirmation, password reset flow, account deletion with all data cleanup, admin panel.
 
 ### 🌐 Multi-Language Support
 

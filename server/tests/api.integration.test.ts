@@ -191,11 +191,20 @@ describe("Auth API", () => {
 		expect(typeof res.body.fileMaxSize).toBe("number");
 	});
 
+	it("should reject change password when confirmPassword mismatches", async () => {
+		const res = await request(app)
+			.post("/api/auth/change-password")
+			.set("Cookie", aliceCookies)
+			.send({ currentPassword: "AlicePass123", newPassword: "NewAlice456", confirmPassword: "WrongConfirm" });
+		expect(res.status).toBe(400);
+		expect(res.body.error).toBeTruthy();
+	});
+
 	it("should change password and login with new one", async () => {
 		const res = await request(app)
 			.post("/api/auth/change-password")
 			.set("Cookie", aliceCookies)
-			.send({ currentPassword: "AlicePass123", newPassword: "NewAlice456" });
+			.send({ currentPassword: "AlicePass123", newPassword: "NewAlice456", confirmPassword: "NewAlice456" });
 		expect(res.status).toBe(200);
 		expect(res.body.success).toBe(true);
 

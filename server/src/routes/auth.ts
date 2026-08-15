@@ -277,11 +277,17 @@ authRouter.post(
 	authMiddleware,
 	async (req: Request, res: Response) => {
 		try {
-			const { currentPassword, newPassword } = req.body;
+			const { currentPassword, newPassword, confirmPassword } = req.body;
 			if (!currentPassword || !newPassword) {
 				return res
 					.status(400)
 					.json({ error: "Current password and new password are required" });
+			}
+
+			if (confirmPassword !== newPassword) {
+				return res
+					.status(400)
+					.json({ error: t("auth.passwords_not_match", req.user!.locale || "zh") });
 			}
 
 			if (newPassword.length < config.password.minLength) {
