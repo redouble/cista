@@ -24,6 +24,11 @@ const registerSchema = z.object({
 			config.password.minLength,
 			`Password must be at least ${config.password.minLength} characters`,
 		),
+	acceptTerms: z
+		.preprocess((v) => v === true || v === "true" || v === "on", z.boolean())
+		.refine((v) => v === true, {
+			message: "You must accept the Terms of Service to register",
+		}),
 });
 
 const loginSchema = z.object({

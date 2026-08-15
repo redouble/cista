@@ -33,9 +33,20 @@
           </button>
         </div>
       </div>
-      <button type="submit" class="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 transition">
-        <%= t('auth.register') %>
-      </button>
+      <div x-data="{ agreed: false }" class="space-y-4">
+        <label class="flex items-start gap-2 text-sm text-gray-600 cursor-pointer select-none">
+          <input type="checkbox" name="acceptTerms" x-model="agreed" class="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+          <span>
+            <%= t('auth.accept_terms') %>
+            <a href="/terms" target="_blank" rel="noopener" class="text-blue-600 hover:underline"><%= t('legal.terms_title') %></a>
+            <%= t('auth.terms_and') %>
+            <a href="/privacy" target="_blank" rel="noopener" class="text-blue-600 hover:underline"><%= t('legal.privacy_title') %></a>
+          </span>
+        </label>
+        <button type="submit" :disabled="!agreed" class="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed">
+          <%= t('auth.register') %>
+        </button>
+      </div>
     </form>
 
     <div class="mt-6 text-center text-sm">
@@ -45,9 +56,20 @@
 </div>
 
 <script>
+  const TERMS_REQUIRED_MSG = <%- JSON.stringify(t('auth.accept_terms_required')) %>;
+
   document.addEventListener('htmx:beforeRequest', function(evt) {
     if (evt.detail.elt?.getAttribute('hx-post') === '/api/auth/register') {
       const form = evt.detail.elt;
+      const terms = form.querySelector('input[name="acceptTerms"]');
+      if (!terms || !terms.checked) {
+        evt.preventDefault();
+        const err = document.getElementById('error-message');
+        err.textContent = TERMS_REQUIRED_MSG;
+        err.classList.remove('hidden');
+        document.getElementById('success-message').classList.add('hidden');
+        return;
+      }
       const pwd = form.querySelector('input[name="password"]').value;
       const confirm = form.querySelector('input[name="confirmPassword"]').value;
       if (pwd !== confirm) {

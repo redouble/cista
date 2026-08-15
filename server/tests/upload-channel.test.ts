@@ -52,7 +52,7 @@ beforeAll(async () => {
 	// 注册+验证+登录（先登录拿到 cookies，再上传密钥）
 	await request(app)
 		.post("/api/auth/register")
-		.send({ email: "upload@test.com", password: "UploadPass123" });
+		.send({ email: "upload@test.com", password: "UploadPass123" , acceptTerms: true });
 	const user = await dbGet("SELECT id FROM users WHERE email = ?", [
 		"upload@test.com",
 	]);

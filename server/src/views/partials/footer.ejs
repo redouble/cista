@@ -19,6 +19,11 @@
   <footer class="bg-white border-t mt-auto py-4">
     <div class="max-w-7xl mx-auto px-4 text-center text-sm text-gray-500">
       <p><%= t('app.name') %> &copy; 2026 - <span class="font-mono"><%= appVersion %></span></p>
+      <p class="mt-1 text-xs text-gray-400">
+        <a href="/privacy" class="hover:text-blue-600 hover:underline"><%= t('legal.privacy_title') %></a>
+        &middot;
+        <a href="/terms" class="hover:text-blue-600 hover:underline"><%= t('legal.terms_title') %></a>
+      </p>
       <p class="mt-1 text-xs text-gray-400"><%= t('app.version') %> <%= appVersion %> &middot; <%= t('app.open_source') %></p>
     </div>
   </footer>

@@ -43,6 +43,10 @@ Email-based registration and login, password reset flow, account deletion with a
 
 English and Chinese (中文) supported. Easy to add more languages.
 
+### 📜 Legal Pages
+
+Built-in Privacy Policy and Terms of Service pages (bilingual), linked from the footer. Registration requires explicit consent to the Terms of Service.
+
 ### 📦 Technology Stack
 
 | Layer        | Technology                                               |

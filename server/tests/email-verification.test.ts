@@ -38,7 +38,7 @@ describe("Email Verification", () => {
 	it("should register and not auto-login", async () => {
 		const res = await request(app)
 			.post("/api/auth/register")
-			.send({ email, password });
+			.send({ email, password , acceptTerms: true });
 		expect(res.status).toBe(200);
 		expect(res.body.success).toBe(true);
 		expect(res.body.message).toBeTruthy();
@@ -125,7 +125,7 @@ describe("Email Verification - Expired Token", () => {
 	let expiredToken: string;
 
 	it("should register and create token", async () => {
-		await request(app).post("/api/auth/register").send({ email, password });
+		await request(app).post("/api/auth/register").send({ email, password, acceptTerms: true });
 		const user = await dbGet(
 			"SELECT id, email_verification_token FROM users WHERE email = ?",
 			[email],

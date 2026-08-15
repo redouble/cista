@@ -72,7 +72,7 @@ describe("Auth API", () => {
 	it("should register alice", async () => {
 		const res = await request(app)
 			.post("/api/auth/register")
-			.send({ email: "alice@test.com", password: "AlicePass123" });
+			.send({ email: "alice@test.com", password: "AlicePass123" , acceptTerms: true });
 		expect(res.status).toBe(200);
 		expect(res.body.success).toBe(true);
 		expect(res.body.message).toBeTruthy();
@@ -90,7 +90,7 @@ describe("Auth API", () => {
 	it("should register bob", async () => {
 		const res = await request(app)
 			.post("/api/auth/register")
-			.send({ email: "bob@test.com", password: "BobPass123" });
+			.send({ email: "bob@test.com", password: "BobPass123" , acceptTerms: true });
 		expect(res.status).toBe(200);
 		expect(res.body.success).toBe(true);
 		// Manually verify email for test
@@ -107,21 +107,21 @@ describe("Auth API", () => {
 	it("should reject duplicate email", async () => {
 		const res = await request(app)
 			.post("/api/auth/register")
-			.send({ email: "alice@test.com", password: "Another123" });
+			.send({ email: "alice@test.com", password: "Another123" , acceptTerms: true });
 		expect(res.status).toBe(400);
 	});
 
 	it("should reject invalid email", async () => {
 		const res = await request(app)
 			.post("/api/auth/register")
-			.send({ email: "notanemail", password: "TestPass123" });
+			.send({ email: "notanemail", password: "TestPass123" , acceptTerms: true });
 		expect(res.status).toBe(400);
 	});
 
 	it("should reject short password", async () => {
 		const res = await request(app)
 			.post("/api/auth/register")
-			.send({ email: "short@test.com", password: "Ab1" });
+			.send({ email: "short@test.com", password: "Ab1" , acceptTerms: true });
 		expect(res.status).toBe(400);
 	});
 
@@ -777,7 +777,7 @@ describe("Cleanup", () => {
 		// Get fresh cookies for deleteme user
 		await request(app)
 			.post("/api/auth/register")
-			.send({ email: "deleteme@test.com", password: "DeleteMe123" });
+			.send({ email: "deleteme@test.com", password: "DeleteMe123" , acceptTerms: true });
 
 		// Manually verify email for test
 		await dbRun(

@@ -5,7 +5,7 @@ import { authMiddleware, optionalAuth } from "../middleware/auth.js";
 import { getTranslations } from "../i18n/index.js";
 import { config } from "../config.js";
 
-const APP_VERSION = "0.1.0-alpha.3";
+const APP_VERSION = "0.1.0-alpha.4";
 
 export const pagesRouter = Router();
 
@@ -71,6 +71,16 @@ pagesRouter.get("/login", optionalAuth, (req: Request, res: Response) => {
 pagesRouter.get("/register", optionalAuth, (req: Request, res: Response) => {
 	if (req.user) return res.redirect("/dashboard");
 	renderWithI18n(res, "register", { locale: getLocale(req), user: req.user });
+});
+
+// GET /privacy
+pagesRouter.get("/privacy", optionalAuth, (req: Request, res: Response) => {
+	renderWithI18n(res, "privacy", { locale: getLocale(req), user: req.user });
+});
+
+// GET /terms
+pagesRouter.get("/terms", optionalAuth, (req: Request, res: Response) => {
+	renderWithI18n(res, "terms", { locale: getLocale(req), user: req.user });
 });
 
 // GET /verify-email
