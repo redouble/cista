@@ -152,7 +152,7 @@
 - 构建修复：
 pm run build 增加 scripts/copy-assets.mjs 复制 EJS 视图到 dist/views；seed.ts/migrate.ts 补 import "dotenv/config"
 - 验证：迁移应用、管理员 seed、登录 200、Spaces put/get/delete 全通过
-- 待办：cista.eonmyst.com DNS A 记录（→ 134.209.13.96）尚未配置，生效后申请 HTTPS 证书
+- ✅ 2026-08-15 续：DNS A 记录已配置生效；certbot 签发 Let's Encrypt 证书（有效期至 2026-11-13，自动续期）；nginx 启用 HTTPS + HTTP 301 跳转；BASE_URL 已更新为 https://cista.eonmyst.com
 
 ### M2 商业化核心（saas 分支执行；启动依赖定价/支付选型决策）
 
