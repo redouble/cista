@@ -181,6 +181,7 @@ pm run build 增加 scripts/copy-assets.mjs 复制 EJS 视图到 dist/views；se
 | T-309 | 修改密码二次确认（新密码输入两次并校验一致） | P2 | 无 | S | ✅ 已完成（2026-08-15，后端 confirmPassword 校验 + 前端确认框 + 测试用例） |
 | T-310 | 密码输入密文显示：生成分享码与分享码兑换解密时的私钥密码改为密文输入框（promptPassword 模态替代原生 prompt 明文） | P2 | 无 | S | ✅ 已完成（2026-08-16，footer 全局密文密码模态 + 中英 i18n + password-mask 测试） |
 | T-311 | 文件密钥匹配标识：files 表记录上传时公钥指纹（key_fingerprint），文件列表显示密钥不匹配徽章（指纹精确比对；旧文件按时间推断） | P2 | 无 | M | ✅ 已完成（2026-08-16，v2 迁移 + 上传记录指纹 + 列表 API keyMatch + 徽章 UI + 中英 i18n + key-match 测试 4 用例） |
+| T-312 | 旧文件密钥一次性精确探测：文件列表对无指纹旧文件用当前私钥解密探测 DEK，结果回填 key_fingerprint（匹配=当前指纹 / 不匹配=UNRESOLVED），徽章升级为精确结果 | P2 | T-311 | M | ✅ 已完成（2026-08-16，列表附带 encryptedKey + POST /api/files/verify-keys 回填 + 前端 promptPassword 探测 + key-match 测试增至 9 用例） |
 
 ### M4 增长（提升付费转化）
 

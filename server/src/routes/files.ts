@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from "express";
+import { z } from "zod";
 import { v4 as uuidv4 } from "uuid";
 import { config } from "../config.js";
 import { dbRun, dbGet, dbAll } from "../db/index.js";
@@ -64,7 +65,7 @@ async function getConfigValue(key: string, fallback: number): Promise<number> {
 // GET /api/files - List user's files
 filesRouter.get("/", authMiddleware, async (req: Request, res: Response) => {
 	const userFiles = await dbAll(
-		"SELECT id, name, description, size, mime_type, encrypted_key_algorithm, key_fingerprint, created_at FROM files WHERE user_id = ? ORDER BY created_at DESC",
+		"SELECT id, name, description, size, mime_type, encrypted_key_algorithm, key_fingerprint, encrypted_key, created_at FROM files WHERE user_id = ? ORDER BY created_at DESC",
 		[req.user!.id],
 	);
 	const currentKey = await dbGet<{
@@ -86,9 +87,17 @@ filesRouter.get("/", authMiddleware, async (req: Request, res: Response) => {
 			);
 			// 密钥匹配判定：优先指纹精确比对；旧文件无指纹时按「文件早于密钥更新时间」推断
 			let keyMatch: boolean | null = null;
-			let keyMatchSource: "fingerprint" | "inferred" | "none" = "none";
+			let keyMatchSource:
+				| "fingerprint"
+				| "verified"
+				| "inferred"
+				| "none" = "none";
 			if (currentKey) {
-				if (f.key_fingerprint) {
+				if (f.key_fingerprint === "UNRESOLVED") {
+					// 前端解密探测已确认当前私钥无法解密
+					keyMatch = false;
+					keyMatchSource = "verified";
+				} else if (f.key_fingerprint) {
 					keyMatch = f.key_fingerprint === currentKey.fingerprint;
 					keyMatchSource = "fingerprint";
 				} else {
@@ -105,6 +114,11 @@ filesRouter.get("/", authMiddleware, async (req: Request, res: Response) => {
 				encryptedKeyAlgorithm: f.encrypted_key_algorithm,
 				keyMatch,
 				keyMatchSource,
+				// 旧文件附带 DEK 密文（base64），供前端用当前私钥探测验证
+				encryptedKey:
+					keyMatchSource === "inferred"
+						? Buffer.from(f.encrypted_key).toString("base64")
+						: undefined,
 				createdAt: f.created_at,
 				shareCodes: codes,
 				shareCount: codes.length,
@@ -115,6 +129,60 @@ filesRouter.get("/", authMiddleware, async (req: Request, res: Response) => {
 
 	res.json({ files: enriched });
 });
+
+// POST /api/files/verify-keys - 前端解密探测结果回填（旧文件验证当前私钥能否解密 DEK）
+filesRouter.post(
+	"/verify-keys",
+	authMiddleware,
+	async (req: Request, res: Response) => {
+		try {
+			const schema = z.object({
+				results: z
+					.array(
+						z.object({
+							fileId: z.string().min(1),
+							matched: z.boolean(),
+						}),
+					)
+					.min(1)
+					.max(500),
+			});
+			const data = schema.parse(req.body);
+
+			const key = await dbGet<{ fingerprint: string }>(
+				"SELECT fingerprint FROM user_keys WHERE user_id = ?",
+				[req.user!.id],
+			);
+			if (!key) {
+					return res.status(400).json({ error: "No public key on file" });
+			}
+
+			let updated = 0;
+			for (const r of data.results) {
+				const file = await dbGet<{ id: string }>(
+					"SELECT id FROM files WHERE id = ? AND user_id = ?",
+					[r.fileId, req.user!.id],
+				);
+				if (!file) continue; // 不存在或非本人文件：跳过
+				// matched: DEK 可被当前私钥解密 → 记录当前指纹；否则标记 UNRESOLVED（已验证不匹配）
+				// 注意不动 updated_at，避免污染时间推断依据
+				await dbRun(
+					"UPDATE files SET key_fingerprint = ?, updated_at = updated_at WHERE id = ?",
+					[r.matched ? key.fingerprint : "UNRESOLVED", r.fileId],
+				);
+				updated++;
+			}
+
+			res.json({ success: true, updated });
+		} catch (err: any) {
+			if (err instanceof z.ZodError) {
+					return res.status(400).json({ error: err.errors[0].message });
+			}
+			console.error("Verify keys error:", err);
+			res.status(500).json({ error: "Internal server error" });
+		}
+	},
+);
 
 // GET /api/files/:id - Get file details
 filesRouter.get("/:id", authMiddleware, async (req: Request, res: Response) => {

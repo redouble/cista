@@ -10,6 +10,8 @@ let testDbPath = "";
 let testStoragePath = "";
 let cookies: string[] = [];
 let userId = "";
+let legacyOldId = "";
+let legacyNewId = "";
 
 const PEM_A = `-----BEGIN PUBLIC KEY-----
 MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwLkNRvETL4bR6oKSEd5R
@@ -142,14 +144,14 @@ describe("File key fingerprint & keyMatch", () => {
                         );
                         return id;
                 };
-                const oldId = await mk(before);
-                const newId = await mk(after);
+                legacyOldId = await mk(before);
+                legacyNewId = await mk(after);
 
                 const list = await request(app)
                         .get("/api/files")
                         .set("Cookie", cookies);
-                const oldFile = list.body.files.find((x: any) => x.id === oldId);
-                const newFile = list.body.files.find((x: any) => x.id === newId);
+                const oldFile = list.body.files.find((x: any) => x.id === legacyOldId);
+                const newFile = list.body.files.find((x: any) => x.id === legacyNewId);
                 expect(oldFile.keyMatch).toBe(false);
                 expect(oldFile.keyMatchSource).toBe("inferred");
                 expect(newFile.keyMatch).toBe(true);
@@ -162,5 +164,115 @@ describe("File key fingerprint & keyMatch", () => {
                 expect(res.text).toContain("function keyMatchBadge");
                 expect(res.text).toContain("密钥不匹配");
                 expect(res.text).toContain("该文件在密钥对更换前加密");
+        });
+});
+
+describe("Legacy key verification (probe & backfill)", () => {
+        it("list attaches encryptedKey to inferred files only", async () => {
+                const list = await request(app)
+                        .get("/api/files")
+                        .set("Cookie", cookies);
+                const legacy = list.body.files.find(
+                        (x: any) => x.id === legacyOldId,
+                );
+                const fingerprinted = list.body.files.find(
+                        (x: any) => x.keyMatchSource === "fingerprint",
+                );
+                expect(legacy.encryptedKey).toBe(Buffer.from("x").toString("base64"));
+                expect(fingerprinted.encryptedKey).toBeUndefined();
+        });
+
+        it("verify-keys backfills fingerprint (matched) and UNRESOLVED (unmatched)", async () => {
+                const res = await request(app)
+                        .post("/api/files/verify-keys")
+                        .set("Cookie", cookies)
+                        .send({
+                                results: [
+                                        { fileId: legacyOldId, matched: false },
+                                        { fileId: legacyNewId, matched: true },
+                                ],
+                        });
+                expect(res.status).toBe(200);
+                expect(res.body.success).toBe(true);
+                expect(res.body.updated).toBe(2);
+
+                const key = await dbGet<{ fingerprint: string }>(
+                        "SELECT fingerprint FROM user_keys WHERE user_id = ?",
+                        [userId],
+                );
+                const oldRow = await dbGet<{ key_fingerprint: string }>(
+                        "SELECT key_fingerprint FROM files WHERE id = ?",
+                        [legacyOldId],
+                );
+                const newRow = await dbGet<{ key_fingerprint: string }>(
+                        "SELECT key_fingerprint FROM files WHERE id = ?",
+                        [legacyNewId],
+                );
+                expect(oldRow!.key_fingerprint).toBe("UNRESOLVED");
+                expect(newRow!.key_fingerprint).toBe(key!.fingerprint);
+
+                const list = await request(app)
+                        .get("/api/files")
+                        .set("Cookie", cookies);
+                const oldFile = list.body.files.find((x: any) => x.id === legacyOldId);
+                const newFile = list.body.files.find((x: any) => x.id === legacyNewId);
+                expect(oldFile.keyMatch).toBe(false);
+                expect(oldFile.keyMatchSource).toBe("verified");
+                expect(oldFile.encryptedKey).toBeUndefined();
+                expect(newFile.keyMatch).toBe(true);
+                expect(newFile.keyMatchSource).toBe("fingerprint");
+        });
+
+        it("verify-keys skips files not owned by the caller", async () => {
+                const email2 = "keymatch2@test.com";
+                await request(app)
+                        .post("/api/auth/register")
+                        .send({ email: email2, password: "KeyMatch123", acceptTerms: true });
+                const user2 = await dbGet<{ id: string }>(
+                        "SELECT id FROM users WHERE email = ?",
+                        [email2],
+                );
+                await dbRun("UPDATE users SET email_verified = 1 WHERE id = ?", [
+                        user2!.id,
+                ]);
+                const login2 = await request(app)
+                        .post("/api/auth/login")
+                        .send({ email: email2, password: "KeyMatch123" });
+                const cookies2 = login2.headers["set-cookie"] as unknown as string[];
+                await request(app)
+                        .post("/api/keys/upload")
+                        .send({ publicKey: PEM_A, algorithm: "rsa-4096" })
+                        .set("Cookie", cookies2);
+
+                const res = await request(app)
+                        .post("/api/files/verify-keys")
+                        .set("Cookie", cookies2)
+                        .send({ results: [{ fileId: legacyOldId, matched: true }] });
+                expect(res.status).toBe(200);
+                expect(res.body.updated).toBe(0);
+
+                const row = await dbGet<{ key_fingerprint: string }>(
+                        "SELECT key_fingerprint FROM files WHERE id = ?",
+                        [legacyOldId],
+                );
+                expect(row!.key_fingerprint).toBe("UNRESOLVED");
+        });
+
+        it("verify-keys rejects invalid payloads", async () => {
+                const res = await request(app)
+                        .post("/api/files/verify-keys")
+                        .set("Cookie", cookies)
+                        .send({ results: [] });
+                expect(res.status).toBe(400);
+        });
+
+        it("files page contains probe logic and verify prompt", async () => {
+                const res = await request(app).get("/files").set("Cookie", cookies);
+                expect(res.status).toBe(200);
+                expect(res.text).toContain("verifyLegacyKeyMatch");
+                expect(res.text).toContain("readStoredPrivateKey");
+                expect(res.text).toContain("/api/files/verify-keys");
+                expect(res.text).toContain("部分文件上传于密钥更换之前");
+                expect(res.text).toContain("${keyMatchBadge(f)}");
         });
 });
