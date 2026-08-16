@@ -160,7 +160,7 @@
           const ciphertext = encryptedData.slice(28);
 
           try {
-            const password = prompt('Enter your password to decrypt your private key:');
+            const password = await promptPassword('<%= t('key.decrypt_password_prompt').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>');
             if (!password) { resolve(null); return; }
 
             const pbkdfKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
