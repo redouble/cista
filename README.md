@@ -28,6 +28,7 @@ Generate RSA-4096 or RSA-2048 key pairs directly in your browser using the Web C
 - Files are encrypted in the browser **before upload** — server stores only ciphertext
 - Decryption happens in the browser **after download**
 - Private-key passwords are always typed into a **masked input dialog** — never a plaintext browser prompt
+- File list shows a **key-mismatch badge** on files encrypted with a previous key pair (exact fingerprint comparison; legacy files inferred by upload time), so you can spot undecryptable files at a glance
 
 ### 📤 Secure File Sharing via Share Codes
 

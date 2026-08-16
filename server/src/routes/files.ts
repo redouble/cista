@@ -64,9 +64,15 @@ async function getConfigValue(key: string, fallback: number): Promise<number> {
 // GET /api/files - List user's files
 filesRouter.get("/", authMiddleware, async (req: Request, res: Response) => {
 	const userFiles = await dbAll(
-		"SELECT id, name, description, size, mime_type, encrypted_key_algorithm, created_at FROM files WHERE user_id = ? ORDER BY created_at DESC",
+		"SELECT id, name, description, size, mime_type, encrypted_key_algorithm, key_fingerprint, created_at FROM files WHERE user_id = ? ORDER BY created_at DESC",
 		[req.user!.id],
 	);
+	const currentKey = await dbGet<{
+		fingerprint: string;
+		updated_at: string;
+	}>("SELECT fingerprint, updated_at FROM user_keys WHERE user_id = ?", [
+		req.user!.id,
+	]);
 
 	const enriched = await Promise.all(
 		userFiles.map(async (f: any) => {
@@ -78,6 +84,18 @@ filesRouter.get("/", authMiddleware, async (req: Request, res: Response) => {
 				(sum: number, c: any) => sum + (c.download_count || 0),
 				0,
 			);
+			// 密钥匹配判定：优先指纹精确比对；旧文件无指纹时按「文件早于密钥更新时间」推断
+			let keyMatch: boolean | null = null;
+			let keyMatchSource: "fingerprint" | "inferred" | "none" = "none";
+			if (currentKey) {
+				if (f.key_fingerprint) {
+					keyMatch = f.key_fingerprint === currentKey.fingerprint;
+					keyMatchSource = "fingerprint";
+				} else {
+					keyMatch = f.created_at >= currentKey.updated_at;
+					keyMatchSource = "inferred";
+				}
+			}
 			return {
 				id: f.id,
 				name: f.name,
@@ -85,6 +103,8 @@ filesRouter.get("/", authMiddleware, async (req: Request, res: Response) => {
 				size: f.size,
 				mimeType: f.mime_type,
 				encryptedKeyAlgorithm: f.encrypted_key_algorithm,
+				keyMatch,
+				keyMatchSource,
 				createdAt: f.created_at,
 				shareCodes: codes,
 				shareCount: codes.length,
@@ -227,8 +247,14 @@ filesRouter.post(
 
 			const now = new Date().toISOString();
 
+			// 记录上传时用户当前公钥指纹，用于识别密钥更换导致的不可解密文件
+			const uploadKey = await dbGet<{ fingerprint: string }>(
+				"SELECT fingerprint FROM user_keys WHERE user_id = ?",
+				[req.user!.id],
+			);
+
 			await dbRun(
-				"INSERT INTO files (id, user_id, name, description, size, mime_type, storage_path, encrypted_key, encrypted_key_algorithm, file_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				"INSERT INTO files (id, user_id, name, description, size, mime_type, storage_path, encrypted_key, encrypted_key_algorithm, key_fingerprint, file_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 				[
 					fileId,
 					req.user!.id,
@@ -239,6 +265,7 @@ filesRouter.post(
 					storagePath,
 					encryptedKeyBuffer,
 					encryptedKeyAlgorithm,
+					uploadKey?.fingerprint || "",
 					"",
 					now,
 					now,

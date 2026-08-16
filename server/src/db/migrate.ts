@@ -177,9 +177,20 @@ async function baseline(da: DataAccess): Promise<void> {
 	}
 }
 
+/** v2: files 表记录上传时加密 DEK 所用公钥的指纹（用于识别密钥更换后无法解密的旧文件） */
+async function addFileKeyFingerprint(da: DataAccess): Promise<void> {
+	const cols = await tableColumns(da, "files");
+	if (!cols.includes("key_fingerprint")) {
+		await da.dbRun(
+			"ALTER TABLE files ADD COLUMN key_fingerprint TEXT DEFAULT ''",
+		);
+	}
+}
+
 /** 全部迁移（按 version 升序；新增迁移在此追加） */
 const migrations: Migration[] = [
 	{ version: 1, name: "baseline", up: baseline },
+	{ version: 2, name: "files_key_fingerprint", up: addFileKeyFingerprint },
 ];
 
 /**

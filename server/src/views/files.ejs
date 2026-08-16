@@ -68,6 +68,19 @@
     }
   }
 
+  function keyMatchBadge(f) {
+    if (f.keyMatch !== false) return '';
+    const exact = f.keyMatchSource === 'fingerprint';
+    const text = exact
+      ? '<%= t('file.key_mismatch').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>'
+      : '<%= t('file.key_mismatch_suspected').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>';
+    const hint = '<%= t('file.key_mismatch_hint').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>';
+    const cls = exact
+      ? 'bg-red-50 text-red-700 border-red-200'
+      : 'bg-yellow-50 text-yellow-700 border-yellow-200';
+    return `<span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border ${cls}" title="${hint.replace(/"/g, '&quot;')}">⚠️ ${text}</span>`;
+  }
+
   function formatSize(bytes) {
     if (bytes < 1024) return bytes + ' B';
     if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';

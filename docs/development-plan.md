@@ -180,6 +180,7 @@ pm run build 增加 scripts/copy-assets.mjs 复制 EJS 视图到 dist/views；se
 | T-308 | 隐私政策/ToS 页面 + 帮助中心/FAQ | P2 | 无 | M | ✅ 隐私政策/ToS 页面已完成（2026-08-15，中英双语 i18n + 页脚入口 + 注册强制勾选）；帮助中心/FAQ 待做 |
 | T-309 | 修改密码二次确认（新密码输入两次并校验一致） | P2 | 无 | S | ✅ 已完成（2026-08-15，后端 confirmPassword 校验 + 前端确认框 + 测试用例） |
 | T-310 | 密码输入密文显示：生成分享码与分享码兑换解密时的私钥密码改为密文输入框（promptPassword 模态替代原生 prompt 明文） | P2 | 无 | S | ✅ 已完成（2026-08-16，footer 全局密文密码模态 + 中英 i18n + password-mask 测试） |
+| T-311 | 文件密钥匹配标识：files 表记录上传时公钥指纹（key_fingerprint），文件列表显示密钥不匹配徽章（指纹精确比对；旧文件按时间推断） | P2 | 无 | M | ✅ 已完成（2026-08-16，v2 迁移 + 上传记录指纹 + 列表 API keyMatch + 徽章 UI + 中英 i18n + key-match 测试 4 用例） |
 
 ### M4 增长（提升付费转化）
 
