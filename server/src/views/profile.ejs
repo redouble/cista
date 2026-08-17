@@ -141,7 +141,7 @@
     if (!confirm('<%= t('auth.delete_confirm').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>')) return;
     if (!confirm('<%= t('auth.delete_irreversible').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>')) return;
 
-    const password = prompt('<%= t('auth.enter_password_confirm').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>');
+    const password = await promptPassword('<%= t('auth.enter_password_confirm').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>');
     if (!password) return;
 
     try {

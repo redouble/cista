@@ -325,7 +325,7 @@
 
         try {
           // Decrypt the private key using user's password
-          const password = prompt('<%= t('key.import_password_prompt').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>');
+          const password = await promptPassword('<%= t('key.import_password_prompt').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>');
           if (!password) { this.importing = false; return; }
 
           const combined = base64ToArrayBuffer(this.importData.encryptedPrivateKey);
@@ -415,7 +415,7 @@
   }
 
   async function getPassword() {
-    const password = prompt('Enter your account password to encrypt your private key:');
+    const password = await promptPassword('<%= t('key.generate_password_prompt').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>');
     if (!password) return null;
     return password;
   }

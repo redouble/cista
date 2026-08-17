@@ -100,3 +100,21 @@ describe("Masked password prompt (share code generation & redeem)", () => {
                 expect(res.text).not.toContain("prompt('Enter your password");
         });
 });
+
+
+describe("Masked password prompt (key generation & profile)", () => {
+	it("keys generate page uses promptPassword for both generate & import", async () => {
+		const res = await request(app).get("/keys/generate").set("Cookie", cookies);
+		expect(res.status).toBe(200);
+		expect(res.text).toContain("promptPassword(");
+		expect(res.text).not.toContain("prompt('");
+		expect(res.text).toContain("请输入您的账户密码以加密私钥");
+	});
+
+	it("profile page delete-account password uses promptPassword", async () => {
+		const res = await request(app).get("/profile").set("Cookie", cookies);
+		expect(res.status).toBe(200);
+		expect(res.text).toContain("promptPassword(");
+		expect(res.text).not.toContain("prompt('");
+	});
+});

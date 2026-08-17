@@ -183,6 +183,7 @@ pm run build 增加 scripts/copy-assets.mjs 复制 EJS 视图到 dist/views；se
 | T-311 | 文件密钥匹配标识：files 表记录上传时公钥指纹（key_fingerprint），文件列表显示密钥不匹配徽章（指纹精确比对；旧文件按时间推断） | P2 | 无 | M | ✅ 已完成（2026-08-16，v2 迁移 + 上传记录指纹 + 列表 API keyMatch + 徽章 UI + 中英 i18n + key-match 测试 4 用例） |
 | T-312 | 旧文件密钥一次性精确探测：文件列表对无指纹旧文件用当前私钥解密探测 DEK，结果回填 key_fingerprint（匹配=当前指纹 / 不匹配=UNRESOLVED），徽章升级为精确结果 | P2 | T-311 | M | ✅ 已完成（2026-08-16，列表附带 encryptedKey + POST /api/files/verify-keys 回填 + 前端 promptPassword 探测 + key-match 测试增至 9 用例） |
 | T-313 | 修复分享码兑换「未找到私钥」：浏览器 IndexedDB 私钥改为按用户隔离（private-key:<userId>，记录含 userId），旧单槽位记录经公钥指纹校验后自动迁移；私钥解密失败显示真实原因（密码错误/他账户私钥），不再被「未找到私钥」提示覆盖 | P1 | 无 | M | ✅已完成（2026-08-17，共享 keystore partial（CistaKeystore）+ 5 视图改造 + 中英 i18n 4 词条 + keystore-isolation 测试 7 用例，全套 133 通过）|
+| T-314 | 密码输入全面密文化：生成密钥对（getPassword）、导入私钥备份（doImport）、删除账户确认（profile）由原生明文 prompt() 统一改为全局密文弹窗 promptPassword()，新增 i18n 词条 key.generate_password_prompt（中英） | P2 | 无 | S | ✅已完成（2026-08-17，password-mask 测试新增 2 用例）|
 
 ### M4 增长（提升付费转化）
 

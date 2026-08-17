@@ -24,7 +24,7 @@ Generate RSA-4096 or RSA-2048 key pairs directly in your browser using the Web C
 - **RSA-4096 or RSA-2048** encrypts the DEK with the recipient's public key
 - Files are encrypted in the browser **before upload** — server stores only ciphertext
 - Decryption happens in the browser **after download**
-- Private-key passwords are always typed into a **masked input dialog** — never a plaintext browser prompt
+- All password entries — key generation, private-key import, share-code creation, redeem, and account deletion — use a **masked input dialog**, never a plaintext browser prompt
 
 ### 📤 Secure File Sharing via Share Codes
 
