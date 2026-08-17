@@ -29,6 +29,7 @@ Generate RSA-4096 or RSA-2048 key pairs directly in your browser using the Web C
 ### 📤 Secure File Sharing via Share Codes
 
 - Generate 6-8 character alphanumeric share codes (uppercase + digits, excluding confusing chars)
+- Recipient email is optional for unregistered shares (hinted in the dialog); for registered shares the last recipient email is remembered via cookie
 - **Two sharing modes:**
   1. **Registered users** — uses recipient's public key for maximum security
   2. **Unregistered users (one-time)** — generates a temporary key pair; **no login required** to download
