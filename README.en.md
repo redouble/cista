@@ -16,7 +16,7 @@ Cista is an open-source, self-hosted web application for secure end-to-end encry
 
 ### 🔑 One-Click Key Generation
 
-Generate RSA-4096 or RSA-2048 key pairs directly in your browser using the Web Crypto API. **No command line, no technical knowledge required.** Your private key never leaves your device.
+Generate RSA-4096 or RSA-2048 key pairs directly in your browser using the Web Crypto API. **No command line, no technical knowledge required.** Your private key never leaves your device. Private keys are stored in a per-account browser slot (`private-key:<userId>`), so multiple accounts sharing one browser never overwrite each other; legacy single-slot keys migrate automatically after fingerprint verification.
 
 ### 🔒 End-to-End Encryption
 

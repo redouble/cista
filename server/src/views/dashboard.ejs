@@ -124,22 +124,9 @@
   // Check if private key exists in IndexedDB; if not, show import prompt
   <% if (hasKey) { %>
   (function checkPrivateKey() {
-    try {
-      const request = indexedDB.open('cista-keys', 1);
-      request.onsuccess = (evt) => {
-        const db = evt.target.result;
-        const tx = db.transaction('keys', 'readonly');
-        const store = tx.objectStore('keys');
-        const getReq = store.get('private-key');
-        getReq.onsuccess = () => {
-          if (!getReq.result) {
-            document.getElementById('import-prompt')?.classList.remove('hidden');
-          }
-        };
-        getReq.onerror = () => {};
-        tx.oncomplete = () => db.close();
-      };
-    } catch (e) {}
+    CistaKeystore.hasPrivateKey().then((ok) => {
+      if (!ok) document.getElementById('import-prompt')?.classList.remove('hidden');
+    });
   })();
   <% } %>
 </script>

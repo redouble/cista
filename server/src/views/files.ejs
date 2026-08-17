@@ -77,44 +77,16 @@
   }
 
   // ── 旧文件密钥精确探测：用当前私钥逐个尝试解密 DEK，结果回填服务端（仅首次需要） ──
-  function openKeyDb() {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open('cista-keys', 1);
-      request.onupgradeneeded = (evt) => {
-        const db = evt.target.result;
-        if (!db.objectStoreNames.contains('keys')) db.createObjectStore('keys', { keyPath: 'id' });
-      };
-      request.onsuccess = (evt) => resolve(evt.target.result);
-      request.onerror = reject;
-    });
-  }
-
-  function readStoredPrivateKey() {
-    return new Promise(async (resolve) => {
-      try {
-        const db = await openKeyDb();
-        const tx = db.transaction('keys', 'readonly');
-        const getReq = tx.objectStore('keys').get('private-key');
-        getReq.onsuccess = () => { resolve(getReq.result || null); db.close(); };
-        getReq.onerror = () => { resolve(null); db.close(); };
-      } catch (e) { resolve(null); }
-    });
+  async function readStoredPrivateKey() {
+    return await CistaKeystore.readPrivateKeyRecord();
   }
 
   async function decryptStoredPrivateKey(password) {
     const stored = await readStoredPrivateKey();
     if (!stored) return null;
-    const encryptedData = new Uint8Array(stored.encryptedData);
-    const salt = encryptedData.slice(0, 16);
-    const iv = encryptedData.slice(16, 28);
-    const ciphertext = encryptedData.slice(28);
-    const pbkdfKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
-    const aesKey = await crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' },
-      pbkdfKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt'],
-    );
-    const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, ciphertext);
-    return await crypto.subtle.importKey('pkcs8', decrypted, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+    try {
+      return await CistaKeystore.decryptPrivateKeyRecord(stored, password);
+    } catch (e) { return null; }
   }
 
   async function verifyLegacyKeyMatch(files) {
@@ -127,7 +99,7 @@
     if (!password) return; // 用户取消：保留「疑似」，下次进入再提示
     let privateKey = null;
     try { privateKey = await decryptStoredPrivateKey(password); } catch (e) { privateKey = null; }
-    if (!privateKey) { showError('Failed to decrypt private key. Wrong password?'); return; }
+    if (!privateKey) { showError('<%= t('key.keystore_wrong_password').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>'); return; }
 
     const results = [];
     for (const f of legacy) {

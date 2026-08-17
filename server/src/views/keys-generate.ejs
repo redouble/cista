@@ -421,24 +421,8 @@
   }
 
   async function storeInIndexedDB(algorithm, encryptedData) {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open('cista-keys', 1);
-      request.onupgradeneeded = (evt) => {
-        const db = evt.target.result;
-        if (!db.objectStoreNames.contains('keys')) {
-          db.createObjectStore('keys', { keyPath: 'id' });
-        }
-      };
-      request.onsuccess = (evt) => {
-        const db = evt.target.result;
-        const tx = db.transaction('keys', 'readwrite');
-        const store = tx.objectStore('keys');
-        store.put({ id: 'private-key', algorithm, encryptedData: Array.from(new Uint8Array(encryptedData)), createdAt: new Date().toISOString() });
-        tx.oncomplete = () => { db.close(); resolve(); };
-        tx.onerror = reject;
-      };
-      request.onerror = reject;
-    });
+    // 用户隔离存储：写入当前登录用户的专属槽位 private-key:<userId>
+    await CistaKeystore.storePrivateKey(algorithm, encryptedData);
   }
 </script>
 

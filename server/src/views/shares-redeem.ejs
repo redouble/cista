@@ -84,9 +84,8 @@
             this.progress = 30;
             this.statusText = 'Retrieving private key...';
 
-            const privateKey = await getPrivateKey();
+            const privateKey = await CistaKeystore.getPrivateKey('<%= t('key.decrypt_password_prompt').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>');
             if (!privateKey) {
-              showError('<%= t('key.import_prompt_download').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>');
               this.loading = false;
               return;
             }
@@ -142,57 +141,6 @@
     return bytes.buffer;
   }
 
-  async function getPrivateKey() {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open('cista-keys', 1);
-      request.onsuccess = (evt) => {
-        const db = evt.target.result;
-        const tx = db.transaction('keys', 'readonly');
-        const store = tx.objectStore('keys');
-        const getReq = store.get('private-key');
-        getReq.onsuccess = async () => {
-          if (!getReq.result) { resolve(null); return; }
-
-          const stored = getReq.result;
-          const encryptedData = new Uint8Array(stored.encryptedData);
-          const salt = encryptedData.slice(0, 16);
-          const iv = encryptedData.slice(16, 28);
-          const ciphertext = encryptedData.slice(28);
-
-          try {
-            const password = await promptPassword('<%= t('key.decrypt_password_prompt').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>');
-            if (!password) { resolve(null); return; }
-
-            const pbkdfKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
-            const aesKey = await crypto.subtle.deriveKey(
-              { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' },
-              pbkdfKey,
-              { name: 'AES-GCM', length: 256 },
-              false,
-              ['decrypt']
-            );
-
-            const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, ciphertext);
-
-            const privateKey = await crypto.subtle.importKey(
-              'pkcs8',
-              decrypted,
-              { name: 'RSA-OAEP', hash: 'SHA-256' },
-              false,
-              ['decrypt']
-            );
-
-            resolve(privateKey);
-          } catch (err) {
-            showError('Failed to decrypt private key. Wrong password?');
-            resolve(null);
-          }
-        };
-        getReq.onerror = reject;
-      };
-      request.onerror = reject;
-    });
-  }
 </script>
 
 <%- include('partials/footer') %>
