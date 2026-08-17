@@ -44,6 +44,16 @@
             <%= sc.download_count %>/<%= sc.max_downloads %> <%= t('share.downloads_count') %>
             <% if (sc.expires_at) { %> · <%= t('share.expires') %>: <%= new Date(sc.expires_at).toLocaleDateString() %><% } %>
           </p>
+          <% if (sc.download_count > 0) { %>
+          <span class="inline-flex items-center mt-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+            ✓ <%= t('share.downloaded') %>
+            <% if (sc.last_downloaded_at) { %> · <%= new Date(sc.last_downloaded_at).toLocaleString() %><% } %>
+          </span>
+          <% } else { %>
+          <span class="inline-flex items-center mt-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
+            <%= t('share.pending_download') %>
+          </span>
+          <% } %>
         </div>
         <div class="flex gap-2">
           <button onclick="copyToClipboard('<%= sc.code %>')" class="text-blue-600 text-sm hover:underline"><%= t('common.copy') %></button>

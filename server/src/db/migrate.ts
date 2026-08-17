@@ -187,10 +187,21 @@ async function addFileKeyFingerprint(da: DataAccess): Promise<void> {
 	}
 }
 
+/** v3: share_codes 表记录最近一次下载时间（用于文件详情页展示下载状态） */
+async function addShareLastDownloadedAt(da: DataAccess): Promise<void> {
+	const cols = await tableColumns(da, "share_codes");
+	if (!cols.includes("last_downloaded_at")) {
+		await da.dbRun(
+			"ALTER TABLE share_codes ADD COLUMN last_downloaded_at TEXT DEFAULT ''",
+		);
+	}
+}
+
 /** 全部迁移（按 version 升序；新增迁移在此追加） */
 const migrations: Migration[] = [
 	{ version: 1, name: "baseline", up: baseline },
 	{ version: 2, name: "files_key_fingerprint", up: addFileKeyFingerprint },
+	{ version: 3, name: "share_last_downloaded_at", up: addShareLastDownloadedAt },
 ];
 
 /**

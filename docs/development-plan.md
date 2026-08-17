@@ -185,6 +185,7 @@ pm run build 增加 scripts/copy-assets.mjs 复制 EJS 视图到 dist/views；se
 | T-313 | 修复分享码兑换「未找到私钥」：浏览器 IndexedDB 私钥改为按用户隔离（private-key:<userId>，记录含 userId），旧单槽位记录经公钥指纹校验后自动迁移；私钥解密失败显示真实原因（密码错误/他账户私钥），不再被「未找到私钥」提示覆盖 | P1 | 无 | M | ✅已完成（2026-08-17，共享 keystore partial（CistaKeystore）+ 5 视图改造 + 中英 i18n 4 词条 + keystore-isolation 测试 7 用例，全套 133 通过）|
 | T-314 | 密码输入全面密文化：生成密钥对（getPassword）、导入私钥备份（doImport）、删除账户确认（profile）由原生明文 prompt() 统一改为全局密文弹窗 promptPassword()，新增 i18n 词条 key.generate_password_prompt（中英） | P2 | 无 | S | ✅已完成（2026-08-17，password-mask 测试新增 2 用例）|
 | T-315 | 分享码生成 UX：①非注册分享时提示邮箱为选填（i18n 中英，切换分享类型联动显示）②注册分享通过 Cookie（cista_share_recipient，90 天）记住并回填上次收件人邮箱③注册分享邮箱必填前置校验（原空邮箱时报误导性错误） | P2 | 无 | S | ✅已完成（2026-08-17，share-ux 测试 4 用例）|
+| T-316 | 文件详情页分享码下载状态：新增迁移 v3（share_codes.last_downloaded_at），redeem 接口同步记录下载时间，页面展示绿色「已下载」/灰色「待下载」状态徽章 + 最近下载时间 | P2 | 无 | S | ✅已完成（2026-08-17，share-status 测试 4 用例）|
 
 ### M4 增长（提升付费转化）
 

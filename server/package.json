@@ -1,6 +1,6 @@
 {
   "name": "cista-server",
-  "version": "0.1.0-alpha.11",
+  "version": "0.1.0-alpha.12",
   "description": "Cista backend server",
   "private": true,
   "type": "module",

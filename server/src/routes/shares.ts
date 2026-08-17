@@ -227,8 +227,8 @@ sharesRouter.post(
 			if (!file) return res.status(404).json({ error: "File not found" });
 
 			await dbRun(
-				"UPDATE share_codes SET download_count = download_count + 1 WHERE id = ?",
-				[share.id],
+				"UPDATE share_codes SET download_count = download_count + 1, last_downloaded_at = ? WHERE id = ?",
+				[new Date().toISOString(), share.id],
 			);
 
 			const storage = getStorage();

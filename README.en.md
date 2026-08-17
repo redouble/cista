@@ -36,6 +36,7 @@ Generate RSA-4096 or RSA-2048 key pairs directly in your browser using the Web C
 - Download page accessible to anyone via the homepage or header "Redeem Code" link
 - Configurable expiry dates and download limits
 - Revoke share codes at any time
+- See download status (downloaded/pending + timestamp) for each share code on the file detail page
 
 ### 👥 Complete User Management
 

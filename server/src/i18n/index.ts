@@ -209,6 +209,8 @@ const translations: Record<string, Record<string, string>> = {
     'share.revoked': '已撤销',
     'share.unknown_file': '未知文件',
     'share.downloads_count': '次下载',
+    'share.downloaded': '已下载',
+    'share.pending_download': '待下载',
     'share.revoke_failed': '撤销分享码失败',
     'share.codes': '个分享码',
 
@@ -510,6 +512,8 @@ const translations: Record<string, Record<string, string>> = {
     'share.revoked': 'Revoked',
     'share.unknown_file': 'Unknown file',
     'share.downloads_count': 'downloads',
+    'share.downloaded': 'Downloaded',
+    'share.pending_download': 'Pending download',
     'share.revoke_failed': 'Failed to revoke share code',
     'share.codes': ' codes',
 
