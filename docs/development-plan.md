@@ -188,6 +188,7 @@ pm run build 增加 scripts/copy-assets.mjs 复制 EJS 视图到 dist/views；se
 | T-316 | 文件详情页分享码下载状态：新增迁移 v3（share_codes.last_downloaded_at），redeem 接口同步记录下载时间，页面展示绿色「已下载」/灰色「待下载」状态徽章 + 最近下载时间 | P2 | 无 | S | ✅已完成（2026-08-17，share-status 测试 4 用例）|
 | T-317 | 上传页多文件支持：文件选择框 multiple 一次多选 + 拖拽多文件入队，队列逐个加密上传（公钥获取一次复用、每文件独立 DEK），单项状态（等待/加密/上传/完成/失败）+ 移除/清空 + 批量结果汇总（全部成功/部分失败），单文件失败不阻塞其余文件 | P2 | 无 | M | ✅已完成（2026-08-22，files-upload 队列改造 + 中英 i18n 13 词条 + multi-upload 测试 8 用例，全套 151 通过；含单次最多 100 个文件数量限制，超限截断并 toast 提示）|
 | T-318 | Web 界面浅色/暗色双主题：全部视图批量添加 Tailwind dark: 变体（22 个 EJS），header 渲染前主题初始化（localStorage 优先、默认跟随系统、防闪屏）+ tailwind darkMode class 配置，顶栏主题切换按钮（🌙/☀️ 持久化切换），全局暗色兜底 CSS（表单控件/原生元素），动态 :class 绑定暗色适配 | P2 | 无 | L | ✅已完成（2026-08-22，dark-theme 测试 10 用例，全套 161 通过）|
+| T-319 | 文件夹与文件管理：迁移 v4（folders 表 + files.folder_id）；文件夹创建/重命名/删除（仅空）API；文件改名/移动/复制 API（复制含存储配额检查、密文原样复制无需重加密）；files.ejs 文件夹导航栏 + 文件操作按钮 + 移动/复制目标选择模态框；上传页 folderId 透传（URL 参数）；footer 通用文本输入模态框（promptText） | P1 | 无 | L | ✅已完成（2026-08-22，folder-ops 测试 19 用例，全套 180 通过）|
 
 ### M4 增长（提升付费转化）
 

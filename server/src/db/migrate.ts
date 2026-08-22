@@ -197,11 +197,32 @@ async function addShareLastDownloadedAt(da: DataAccess): Promise<void> {
 	}
 }
 
+/** v4: 文件夹支持 — folders 表 + files.folder_id（空串表示根目录） */
+async function addFolders(da: DataAccess): Promise<void> {
+	await da.dbRun(`
+    CREATE TABLE IF NOT EXISTS folders (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      parent_id TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+	const cols = await tableColumns(da, "files");
+	if (!cols.includes("folder_id")) {
+		await da.dbRun(
+			"ALTER TABLE files ADD COLUMN folder_id TEXT DEFAULT ''",
+		);
+	}
+}
+
 /** 全部迁移（按 version 升序；新增迁移在此追加） */
 const migrations: Migration[] = [
 	{ version: 1, name: "baseline", up: baseline },
 	{ version: 2, name: "files_key_fingerprint", up: addFileKeyFingerprint },
 	{ version: 3, name: "share_last_downloaded_at", up: addShareLastDownloadedAt },
+	{ version: 4, name: "folders", up: addFolders },
 ];
 
 /**

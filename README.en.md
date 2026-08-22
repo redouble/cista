@@ -43,6 +43,12 @@ Generate RSA-4096 or RSA-2048 key pairs directly in your browser using the Web C
 
 Email-based registration and login (with email verification), password change with confirmation, password reset flow, account deletion with all data cleanup, admin panel.
 
+### 📁 Folders & File Management
+
+- Create / rename / delete (empty only) folders
+- Rename, move to folder, and copy files (with target folder & new name)
+- Upload directly into a folder (auto-carried from folder view)
+
 ### 🎨 Light / Dark Theme
 
 - One-click light/dark theme toggle in the top bar, persisted in localStorage
@@ -387,12 +393,13 @@ npm run dev
 
 ### Test Coverage
 
-- **161 tests** (SQLite) / **161 tests** (PostgreSQL 16) — dual-run on both databases
+- **180 tests** (SQLite) / **180 tests** (PostgreSQL 16) — dual-run on both databases
 - Database operations + 64 API integration tests covering all endpoints
 - 8 storage contract tests (LocalStorage) + 14 with S3 (local MinIO)
 - 6 upload-channel tests (large-file uploads, temp-file cleanup, streaming)
 - 8 multi-file upload tests (multi-select/drag, queue UI, 100-file cap, batch upload, zh/en i18n)
 - 10 dark-theme tests (darkMode config, flash-free init, toggle button, dark: variants, i18n)
+- 19 folder/file-ops tests (folder CRUD, rename/move/copy, folderId upload, UI, i18n)
 - Run: `cd server && npm test` · PostgreSQL: `TEST_DB=postgres npm test` · S3: `TEST_STORAGE=s3 npm test`
 
 ---

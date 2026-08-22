@@ -65,7 +65,7 @@ async function getConfigValue(key: string, fallback: number): Promise<number> {
 // GET /api/files - List user's files
 filesRouter.get("/", authMiddleware, async (req: Request, res: Response) => {
 	const userFiles = await dbAll(
-		"SELECT id, name, description, size, mime_type, encrypted_key_algorithm, key_fingerprint, encrypted_key, created_at FROM files WHERE user_id = ? ORDER BY created_at DESC",
+		"SELECT id, name, description, size, mime_type, folder_id, encrypted_key_algorithm, key_fingerprint, encrypted_key, created_at FROM files WHERE user_id = ? ORDER BY created_at DESC",
 		[req.user!.id],
 	);
 	const currentKey = await dbGet<{
@@ -111,6 +111,7 @@ filesRouter.get("/", authMiddleware, async (req: Request, res: Response) => {
 				description: f.description,
 				size: f.size,
 				mimeType: f.mime_type,
+				folderId: f.folder_id || "",
 				encryptedKeyAlgorithm: f.encrypted_key_algorithm,
 				keyMatch,
 				keyMatchSource,
@@ -273,6 +274,20 @@ filesRouter.post(
 				return res.status(400).json({ error: "Encrypted key is required" });
 			}
 
+			// 目标文件夹（可选；空串 = 根目录）
+			const folderId =
+				typeof req.body.folderId === "string" ? req.body.folderId : "";
+			if (folderId) {
+				const folder = await dbGet(
+					"SELECT id FROM folders WHERE id = ? AND user_id = ?",
+					[folderId, req.user!.id],
+				);
+				if (!folder) {
+					cleanupRequestFile(req);
+					return res.status(404).json({ error: "Folder not found" });
+				}
+			}
+
 			// Check per-file max size (from system_config DB — admins can change at runtime)
 			const maxFileSize = await getConfigValue(
 				"max_file_size",
@@ -322,7 +337,7 @@ filesRouter.post(
 			);
 
 			await dbRun(
-				"INSERT INTO files (id, user_id, name, description, size, mime_type, storage_path, encrypted_key, encrypted_key_algorithm, key_fingerprint, file_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				"INSERT INTO files (id, user_id, name, description, size, mime_type, storage_path, encrypted_key, encrypted_key_algorithm, key_fingerprint, file_hash, folder_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 				[
 					fileId,
 					req.user!.id,
@@ -335,6 +350,7 @@ filesRouter.post(
 					encryptedKeyAlgorithm,
 					uploadKey?.fingerprint || "",
 					"",
+					folderId,
 					now,
 					now,
 				],
@@ -350,6 +366,180 @@ filesRouter.post(
 		} catch (err: any) {
 			cleanupRequestFile(req);
 			console.error("Upload error:", err);
+			res.status(500).json({ error: "Internal server error" });
+		}
+	},
+);
+
+// ── 文件操作：改名 / 移动 / 复制 ─────────────────────────────────────────
+
+const FILE_NAME_MAX = 255;
+
+/** 校验文件名，返回错误信息（合法时返回 null） */
+function validateFileName(name: unknown): string | null {
+	if (typeof name !== "string") return "File name is required";
+	const trimmed = name.trim();
+	if (!trimmed) return "File name is required";
+	if (trimmed.length > FILE_NAME_MAX)
+		return `File name is too long (max ${FILE_NAME_MAX} characters)`;
+	if (/[/\\]/.test(trimmed)) return "File name cannot contain / or \\";
+	return null;
+}
+
+// PATCH /api/files/:id/rename - 重命名文件（仅改显示名，不动存储对象）
+filesRouter.patch(
+	"/:id/rename",
+	authMiddleware,
+	async (req: Request, res: Response) => {
+		const nameErr = validateFileName(req.body.name);
+		if (nameErr) return res.status(400).json({ error: nameErr });
+		const name = (req.body.name as string).trim();
+
+		try {
+			const file = await dbGet(
+				"SELECT id FROM files WHERE id = ? AND user_id = ?",
+				[req.params.id, req.user!.id],
+			);
+			if (!file) return res.status(404).json({ error: "File not found" });
+
+			await dbRun(
+				"UPDATE files SET name = ?, updated_at = ? WHERE id = ?",
+				[name, new Date().toISOString(), req.params.id],
+			);
+			res.json({ success: true });
+		} catch (err) {
+			console.error("Rename file error:", err);
+			res.status(500).json({ error: "Internal server error" });
+		}
+	},
+);
+
+// PATCH /api/files/:id/move - 移动文件到指定文件夹（folderId 空串 = 根目录）
+filesRouter.patch(
+	"/:id/move",
+	authMiddleware,
+	async (req: Request, res: Response) => {
+		const folderId =
+			typeof req.body.folderId === "string" ? req.body.folderId : "";
+
+		try {
+			const file = await dbGet(
+				"SELECT id FROM files WHERE id = ? AND user_id = ?",
+				[req.params.id, req.user!.id],
+			);
+			if (!file) return res.status(404).json({ error: "File not found" });
+
+			if (folderId) {
+				const folder = await dbGet(
+					"SELECT id FROM folders WHERE id = ? AND user_id = ?",
+					[folderId, req.user!.id],
+				);
+				if (!folder)
+					return res.status(404).json({ error: "Folder not found" });
+			}
+
+			await dbRun(
+				"UPDATE files SET folder_id = ?, updated_at = ? WHERE id = ?",
+				[folderId, new Date().toISOString(), req.params.id],
+			);
+			res.json({ success: true });
+		} catch (err) {
+			console.error("Move file error:", err);
+			res.status(500).json({ error: "Internal server error" });
+		}
+	},
+);
+
+// POST /api/files/:id/copy - 复制文件（可指定目标文件夹与新名称）
+filesRouter.post(
+	"/:id/copy",
+	authMiddleware,
+	async (req: Request, res: Response) => {
+		try {
+			const file: any = await dbGet(
+				"SELECT * FROM files WHERE id = ? AND user_id = ?",
+				[req.params.id, req.user!.id],
+			);
+			if (!file) return res.status(404).json({ error: "File not found" });
+
+			// 目标文件夹（默认留在原文件夹）
+			const folderId =
+				typeof req.body.folderId === "string" && req.body.folderId !== ""
+					? req.body.folderId
+					: file.folder_id || "";
+			if (folderId) {
+				const folder = await dbGet(
+					"SELECT id FROM folders WHERE id = ? AND user_id = ?",
+					[folderId, req.user!.id],
+				);
+				if (!folder)
+					return res.status(404).json({ error: "Folder not found" });
+			}
+
+			// 新文件名（可选；默认「原名 (副本)」）
+			let newName = file.name;
+			if (req.body.name !== undefined && req.body.name !== "") {
+				const nameErr = validateFileName(req.body.name);
+				if (nameErr) return res.status(400).json({ error: nameErr });
+				newName = (req.body.name as string).trim();
+			} else {
+				const dot = file.name.lastIndexOf(".");
+				newName =
+					dot > 0
+						? `${file.name.slice(0, dot)} (copy)${file.name.slice(dot)}`
+						: `${file.name} (copy)`;
+			}
+
+			// 存储配额检查（副本占用与原文件相同大小）
+			const maxStoragePerUser = await getConfigValue(
+				"default_storage_per_user",
+				1073741824,
+			);
+			const currentTotal = await dbGet(
+				"SELECT COALESCE(SUM(size), 0) as total FROM files WHERE user_id = ?",
+				[req.user!.id],
+			);
+			if ((currentTotal?.total || 0) + file.size > maxStoragePerUser) {
+				return res.status(413).json({
+					error:
+						"Storage limit exceeded. Please delete some files before copying.",
+				});
+			}
+
+			// 复制存储对象（密文原样复制，DEK 不变，无需重新加密）
+			const storage = getStorage();
+			const data = await storage.read(file.storage_path);
+			const newId = uuidv4();
+			const newStoragePath = `${req.user!.id}/${newId}_${newName}`;
+			await storage.save(newStoragePath, data);
+
+			const now = new Date().toISOString();
+			await dbRun(
+				"INSERT INTO files (id, user_id, name, description, size, mime_type, storage_path, encrypted_key, encrypted_key_algorithm, key_fingerprint, file_hash, folder_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				[
+					newId,
+					req.user!.id,
+					newName,
+					file.description,
+					file.size,
+					file.mime_type,
+					newStoragePath,
+					file.encrypted_key,
+					file.encrypted_key_algorithm,
+					file.key_fingerprint || "",
+					file.file_hash || "",
+					folderId,
+					now,
+					now,
+				],
+			);
+
+			res.json({
+				success: true,
+				file: { id: newId, name: newName, size: file.size, folderId },
+			});
+		} catch (err) {
+			console.error("Copy file error:", err);
 			res.status(500).json({ error: "Internal server error" });
 		}
 	},

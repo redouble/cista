@@ -3,7 +3,10 @@
 <div class="max-w-4xl mx-auto px-4 py-8">
   <div class="flex justify-between items-center mb-6">
     <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100"><%= t('nav.files') %></h1>
-    <a href="/files/upload" class="bg-blue-600 dark:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 dark:hover:bg-blue-600 transition">+ <%= t('nav.upload') %></a>
+    <div class="flex gap-2">
+      <button onclick="createFolder()" class="border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800 transition">📁 <%= t('folder.create') %></button>
+      <a id="upload-link" href="/files/upload" class="bg-blue-600 dark:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 dark:hover:bg-blue-600 transition">+ <%= t('nav.upload') %></a>
+    </div>
   </div>
 
   <!-- Storage usage bar -->
@@ -17,12 +20,58 @@
     </div>
   </div>
 
+  <!-- Folder navigation -->
+  <div id="folder-bar" class="bg-white dark:bg-gray-800 border rounded-xl p-3 mb-4 hidden">
+    <div class="flex flex-wrap items-center gap-2">
+      <button onclick="enterFolder('')" id="folder-root-btn"
+              class="text-sm px-3 py-1.5 rounded-lg border transition">
+        🏠 <%= t('file.root') %>
+      </button>
+      <span id="folder-list" class="flex flex-wrap items-center gap-2"></span>
+    </div>
+  </div>
+
   <div id="file-list" class="space-y-3">
     <div class="text-center py-12 text-gray-500 dark:text-gray-400"><%= t('common.loading') %></div>
   </div>
 </div>
 
+<!-- Move/Copy target folder modal -->
+<div id="folder-pick-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-[60]">
+  <div class="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-sm w-full mx-4 shadow-xl">
+    <h3 id="folder-pick-title" class="text-lg font-bold mb-4"></h3>
+    <select id="folder-pick-select" class="w-full px-3 py-2 border rounded-lg mb-4 focus:ring-2 focus:ring-blue-500 outline-none"></select>
+    <div class="flex gap-3">
+      <button onclick="closeFolderPick()" class="flex-1 px-4 py-2 border rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-800"><%= t('common.cancel') %></button>
+      <button onclick="confirmFolderPick()" class="flex-1 bg-blue-600 dark:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 dark:hover:bg-blue-600 transition"><%= t('common.confirm') %></button>
+    </div>
+  </div>
+</div>
+
 <script>
+  const TXT = {
+    root: '<%= t('file.root').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    createFolder: '<%= t('folder.create').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    folderNameLabel: '<%= t('folder.name_label').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    folderNamePlaceholder: '<%= t('folder.name_placeholder').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    renameFolder: '<%= t('folder.rename').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    deleteFolderConfirm: '<%= t('folder.delete_confirm').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    folderCreated: '<%= t('folder.created').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    folderRenamed: '<%= t('folder.renamed').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    folderDeleted: '<%= t('folder.deleted').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    filesCount: '<%= t('folder.files_count').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    rename: '<%= t('file.rename').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    move: '<%= t('file.move').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    copy: '<%= t('file.copy').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    moveTitle: '<%= t('file.move_title').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    copyTitle: '<%= t('file.copy_title').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    newNameLabel: '<%= t('file.new_name_label').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    renamed: '<%= t('file.renamed').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    moved: '<%= t('file.moved').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    copied: '<%= t('file.copied').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    deleteConfirm: '<%= t('file.delete_confirm').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>'
+  };
+
   async function loadStorage() {
     try {
       const res = await fetch('/api/auth/storage');
@@ -39,6 +88,17 @@
   }
 
   let filesCache = [];
+  let foldersCache = [];
+  let currentFolder = ''; // '' = 根目录
+
+  async function loadFolders() {
+    try {
+      const res = await fetch('/api/folders');
+      const data = await res.json();
+      foldersCache = data.folders || [];
+      renderFolders();
+    } catch (err) { foldersCache = []; }
+  }
 
   async function loadFiles() {
     try {
@@ -52,14 +112,45 @@
     }
   }
 
+  function enterFolder(folderId) {
+    currentFolder = folderId;
+    renderFolders();
+    renderFiles();
+  }
+
+  function renderFolders() {
+    const bar = document.getElementById('folder-bar');
+    const listEl = document.getElementById('folder-list');
+    const rootBtn = document.getElementById('folder-root-btn');
+    if (!foldersCache.length && !currentFolder) { bar.classList.add('hidden'); return; }
+    bar.classList.remove('hidden');
+
+    const activeCls = 'bg-blue-50 dark:bg-blue-900/30 border-blue-500 text-blue-700 dark:text-blue-300 font-medium';
+    const idleCls = 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800';
+    rootBtn.className = 'text-sm px-3 py-1.5 rounded-lg border transition ' + (currentFolder === '' ? activeCls : idleCls);
+
+    listEl.innerHTML = foldersCache.map(f => {
+      const active = currentFolder === f.id;
+      return `<div class="flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg border transition ${active ? activeCls : idleCls}">
+        <button onclick="enterFolder('${f.id}')" class="flex items-center gap-1">
+          📁 ${escapeHtml(f.name)}
+          <span class="text-xs text-gray-400 dark:text-gray-500">${TXT.filesCount.replace('{count}', f.fileCount || 0)}</span>
+        </button>
+        <button onclick="renameFolder('${f.id}')" title="${TXT.rename}" class="ml-1 text-gray-400 dark:text-gray-500 hover:text-blue-600 dark:hover:text-blue-400">✏️</button>
+        <button onclick="deleteFolder('${f.id}')" title="<%= t('folder.delete') %>" class="text-gray-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400">🗑️</button>
+      </div>`;
+    }).join('');
+  }
+
   function renderFiles() {
     const container = document.getElementById('file-list');
-    if (!filesCache.length) {
+    const visible = filesCache.filter(f => (f.folderId || '') === currentFolder);
+    if (!visible.length) {
       container.innerHTML = '<div class="text-center py-12 text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-800 border rounded-xl"><div class="text-4xl mb-3">📂</div><p><%= t("file.no_files") %></p><a href="/files/upload" class="text-blue-600 dark:text-blue-400 hover:underline mt-2 inline-block"><%= t("file.upload") %></a></div>';
       return;
     }
 
-    container.innerHTML = filesCache.map(f => `
+    container.innerHTML = visible.map(f => `
       <div class="bg-white dark:bg-gray-800 border rounded-xl p-4 flex items-center justify-between hover:shadow-sm transition">
         <div class="flex items-center gap-3 min-w-0">
           <span class="text-2xl">📄</span>
@@ -69,12 +160,125 @@
             ${keyMatchBadge(f)}
           </div>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-1 shrink-0">
+          <button onclick="renameFile('${f.id}')" class="text-gray-600 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 text-sm px-2 py-1 rounded hover:bg-gray-50 dark:hover:bg-gray-800" title="${TXT.rename}">✏️</button>
+          <button onclick="moveFile('${f.id}')" class="text-gray-600 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 text-sm px-2 py-1 rounded hover:bg-gray-50 dark:hover:bg-gray-800" title="${TXT.move}">📂</button>
+          <button onclick="copyFile('${f.id}')" class="text-gray-600 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 text-sm px-2 py-1 rounded hover:bg-gray-50 dark:hover:bg-gray-800" title="${TXT.copy}">📋</button>
           <button onclick="deleteFile('${f.id}')" class="text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 text-sm px-3 py-1 rounded hover:bg-red-50 dark:hover:bg-red-900/30"><%= t('file.delete') %></button>
         </div>
       </div>
     `).join('');
   }
+
+  // ── 文件夹操作 ──────────────────────────────────────────────────────────
+  async function createFolder() {
+    const name = await promptText(TXT.createFolder, TXT.folderNameLabel, '');
+    if (!name) return;
+    try {
+      const res = await fetch('/api/folders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, parentId: currentFolder }),
+      });
+      const data = await res.json();
+      if (data.success) { showSuccess(TXT.folderCreated); await loadFolders(); }
+      else showError(data.error);
+    } catch (err) { showError('Create folder failed'); }
+  }
+
+  async function renameFolder(id) {
+    const folder = foldersCache.find(f => f.id === id);
+    if (!folder) return;
+    const name = await promptText(TXT.renameFolder, TXT.folderNameLabel, folder.name);
+    if (!name) return;
+    try {
+      const res = await fetch('/api/folders/' + id, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json();
+      if (data.success) { showSuccess(TXT.folderRenamed); await loadFolders(); }
+      else showError(data.error);
+    } catch (err) { showError('Rename folder failed'); }
+  }
+
+  async function deleteFolder(id) {
+    const folder = foldersCache.find(f => f.id === id);
+    if (!folder) return;
+    if (!confirm(TXT.deleteFolderConfirm.replace('{name}', folder.name))) return;
+    try {
+      const res = await fetch('/api/folders/' + id, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        showSuccess(TXT.folderDeleted);
+        if (currentFolder === id) currentFolder = '';
+        await loadFolders();
+        renderFiles();
+      } else showError(data.error);
+    } catch (err) { showError('Delete folder failed'); }
+  }
+
+  // ── 文件操作：改名 / 移动 / 复制 ────────────────────────────────────────
+  async function renameFile(id) {
+    const file = filesCache.find(f => f.id === id);
+    if (!file) return;
+    const name = await promptText(TXT.rename, TXT.newNameLabel, file.name);
+    if (!name) return;
+    try {
+      const res = await fetch('/api/files/' + id + '/rename', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json();
+      if (data.success) { showSuccess(TXT.renamed); await loadFiles(); }
+      else showError(data.error);
+    } catch (err) { showError('Rename failed'); }
+  }
+
+  let folderPickAction = null; // { type: 'move'|'copy', fileId }
+  function openFolderPick(type, fileId) {
+    folderPickAction = { type, fileId };
+    const modal = document.getElementById('folder-pick-modal');
+    const title = document.getElementById('folder-pick-title');
+    const select = document.getElementById('folder-pick-select');
+    title.textContent = type === 'move' ? TXT.moveTitle : TXT.copyTitle;
+    const options = [{ id: '', name: TXT.root }].concat(foldersCache);
+    select.innerHTML = options.map(f =>
+      `<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+  function closeFolderPick() {
+    const modal = document.getElementById('folder-pick-modal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    folderPickAction = null;
+  }
+  async function confirmFolderPick() {
+    if (!folderPickAction) return;
+    const { type, fileId } = folderPickAction;
+    const folderId = document.getElementById('folder-pick-select').value;
+    closeFolderPick();
+    try {
+      const url = type === 'move'
+        ? '/api/files/' + fileId + '/move'
+        : '/api/files/' + fileId + '/copy';
+      const res = await fetch(url, {
+        method: type === 'move' ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folderId }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showSuccess(type === 'move' ? TXT.moved : TXT.copied);
+        await Promise.all([loadFiles(), loadFolders()]);
+      } else showError(data.error);
+    } catch (err) { showError('Operation failed'); }
+  }
+  function moveFile(id) { openFolderPick('move', id); }
+  function copyFile(id) { openFolderPick('copy', id); }
 
   // ── 旧文件密钥精确探测：用当前私钥逐个尝试解密 DEK，结果回填服务端（仅首次需要） ──
   async function readStoredPrivateKey() {
@@ -154,18 +358,28 @@
   }
 
   async function deleteFile(id) {
-    if (!confirm('<%= t('file.delete_confirm').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>')) return;
+    if (!confirm(TXT.deleteConfirm)) return;
     try {
       const res = await fetch('/api/files/' + id, { method: 'DELETE' });
       const data = await res.json();
-      if (data.success) loadFiles();
+      if (data.success) { await Promise.all([loadFiles(), loadFolders()]); }
       else showError(data.error);
     } catch (err) {
       showError('Delete failed');
     }
   }
 
+  // 上传链接携带当前文件夹（上传页直接上传到该文件夹）
+  function refreshUploadLink() {
+    const link = document.getElementById('upload-link');
+    if (link) link.href = currentFolder ? '/files/upload?folderId=' + encodeURIComponent(currentFolder) : '/files/upload';
+  }
+  const _origEnterFolder = enterFolder;
+  enterFolder = function (folderId) { _origEnterFolder(folderId); refreshUploadLink(); };
+  refreshUploadLink();
+
   loadStorage();
+  loadFolders();
   loadFiles();
 </script>
 

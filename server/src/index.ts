@@ -10,6 +10,7 @@ import { apiLimiter } from "./middleware/rateLimit.js";
 import { authRouter } from "./routes/auth.js";
 import { keysRouter } from "./routes/keys.js";
 import { filesRouter, cleanUploadTmp } from "./routes/files.js";
+import { foldersRouter } from "./routes/folders.js";
 import { sharesRouter } from "./routes/shares.js";
 import { adminRouter } from "./routes/admin.js";
 import { pagesRouter } from "./routes/pages.js";
@@ -53,6 +54,7 @@ app.use("/api", apiLimiter);
 app.use("/api/auth", authRouter);
 app.use("/api/keys", keysRouter);
 app.use("/api/files", filesRouter);
+app.use("/api/folders", foldersRouter);
 app.use("/api/shares", sharesRouter);
 app.use("/api/admin", adminRouter);
 
