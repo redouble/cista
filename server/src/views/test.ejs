@@ -1,12 +1,12 @@
 <%- include('partials/header') %>
 
 <div class="max-w-2xl mx-auto px-4 py-8">
-  <div class="bg-white rounded-xl shadow-sm border p-8">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border p-8">
     <h1 class="text-2xl font-bold text-center mb-6">密钥生成调试</h1>
     <div id="output" class="space-y-2 font-mono text-sm"></div>
     <div class="flex gap-4 mt-6">
-      <button onclick="testRSA4096()" class="bg-blue-600 text-white px-4 py-2 rounded">测试 RSA-4096</button>
-      <button onclick="testRSA2048()" class="bg-green-600 text-white px-4 py-2 rounded">测试 RSA-2048</button>
+      <button onclick="testRSA4096()" class="bg-blue-600 dark:bg-blue-500 text-white px-4 py-2 rounded">测试 RSA-4096</button>
+      <button onclick="testRSA2048()" class="bg-green-600 dark:bg-green-500 text-white px-4 py-2 rounded">测试 RSA-2048</button>
     </div>
   </div>
 </div>
@@ -16,7 +16,7 @@
 
   function log(msg, ok) {
     const div = document.createElement('div');
-    div.className = ok === false ? 'text-red-600' : ok === true ? 'text-green-600' : 'text-gray-600';
+    div.className = ok === false ? 'text-red-600 dark:text-red-400' : ok === true ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400';
     div.textContent = (ok === true ? '✅ ' : ok === false ? '❌ ' : '→ ') + msg;
     out.appendChild(div);
   }

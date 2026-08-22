@@ -1,41 +1,41 @@
 <%- include('partials/header') %>
 
 <div class="max-w-2xl mx-auto px-4 py-8" x-data="fileUploader()">
-  <div class="bg-white rounded-xl shadow-sm border p-8">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border p-8">
     <h1 class="text-2xl font-bold text-center mb-6"><%= t('file.upload') %></h1>
 
     <!-- File Drop Zone (supports multiple files) -->
     <div @dragover.prevent="dragover = true" @dragleave="dragover = false" @drop.prevent="handleDrop($event)"
-         :class="{'border-blue-500 bg-blue-50': dragover}"
-         class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-400 transition mb-6"
+         :class="{'border-blue-500 bg-blue-50 dark:bg-blue-900/30': dragover}"
+         class="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-8 text-center cursor-pointer hover:border-blue-400 dark:hover:border-blue-500 transition mb-6"
          @click="document.getElementById('file-input').click()">
       <div class="text-4xl mb-2">📁</div>
-      <p class="text-gray-600"><%= t('file.drop_multi') %></p>
-      <p class="text-sm text-gray-400 mt-1"><%= t('file.multi_hint') %></p>
+      <p class="text-gray-600 dark:text-gray-400"><%= t('file.drop_multi') %></p>
+      <p class="text-sm text-gray-400 dark:text-gray-500 mt-1"><%= t('file.multi_hint') %></p>
       <input id="file-input" type="file" multiple class="hidden" @change="addFiles($event.target.files)">
     </div>
 
     <!-- Selected file queue -->
     <div x-show="queue.length > 0" class="mb-4">
       <div class="flex items-center justify-between mb-2">
-        <p class="text-sm text-gray-500" x-text="queueSummary()"></p>
-        <button x-show="!busy" @click="clearQueue()" class="text-xs text-gray-400 hover:text-red-500"><%= t('file.clear_all') %></button>
+        <p class="text-sm text-gray-500 dark:text-gray-400" x-text="queueSummary()"></p>
+        <button x-show="!busy" @click="clearQueue()" class="text-xs text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400"><%= t('file.clear_all') %></button>
       </div>
       <div class="space-y-2 max-h-64 overflow-y-auto">
         <template x-for="(item, idx) in queue" :key="item.uid">
-          <div class="flex items-center justify-between gap-3 px-3 py-2 border border-gray-200 rounded-lg bg-gray-50">
+          <div class="flex items-center justify-between gap-3 px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-900">
             <div class="min-w-0 flex-1">
-              <p class="text-sm text-gray-700 truncate" x-text="item.file.name"></p>
-              <p class="text-xs text-gray-400" x-text="formatSize(item.file.size)"></p>
+              <p class="text-sm text-gray-700 dark:text-gray-300 truncate" x-text="item.file.name"></p>
+              <p class="text-xs text-gray-400 dark:text-gray-500" x-text="formatSize(item.file.size)"></p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <span x-show="item.status === 'pending'" class="text-xs text-gray-400"><%= t('file.status_pending') %></span>
-              <span x-show="item.status === 'encrypting'" class="text-xs text-blue-500"><%= t('file.encrypting') %></span>
-              <span x-show="item.status === 'uploading'" class="text-xs text-blue-500"><%= t('file.uploading') %></span>
-              <span x-show="item.status === 'done'" class="text-xs text-green-600">✓ <%= t('file.status_done') %></span>
-              <span x-show="item.status === 'error'" class="text-xs text-red-500" :title="item.error"><%= t('file.status_failed') %></span>
+              <span x-show="item.status === 'pending'" class="text-xs text-gray-400 dark:text-gray-500"><%= t('file.status_pending') %></span>
+              <span x-show="item.status === 'encrypting'" class="text-xs text-blue-500 dark:text-blue-400"><%= t('file.encrypting') %></span>
+              <span x-show="item.status === 'uploading'" class="text-xs text-blue-500 dark:text-blue-400"><%= t('file.uploading') %></span>
+              <span x-show="item.status === 'done'" class="text-xs text-green-600 dark:text-green-400">✓ <%= t('file.status_done') %></span>
+              <span x-show="item.status === 'error'" class="text-xs text-red-500 dark:text-red-400" :title="item.error"><%= t('file.status_failed') %></span>
               <button x-show="item.status === 'pending' && !busy" @click="removeFile(idx)"
-                      class="text-gray-300 hover:text-red-500 text-lg leading-none" title="<%= t('file.remove') %>">×</button>
+                      class="text-gray-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 text-lg leading-none" title="<%= t('file.remove') %>">×</button>
             </div>
           </div>
         </template>
@@ -44,15 +44,15 @@
 
     <!-- File Description -->
     <div class="mb-4">
-      <label class="block text-sm font-medium text-gray-700 mb-1"><%= t('file.description') %></label>
-      <input type="text" x-model="description" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="<%= t('file.description_placeholder') %>">
+      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('file.description') %></label>
+      <input type="text" x-model="description" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="<%= t('file.description_placeholder') %>">
     </div>
 
     <!-- Max file size hint -->
-    <div id="file-size-hint" class="text-xs text-gray-400 text-center mb-3"></div>
+    <div id="file-size-hint" class="text-xs text-gray-400 dark:text-gray-500 text-center mb-3"></div>
 
     <button @click="encryptAndUpload()" :disabled="queue.length === 0 || busy"
-            class="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed">
+            class="w-full bg-blue-600 dark:bg-blue-500 text-white py-3 rounded-lg font-medium hover:bg-blue-700 dark:hover:bg-blue-600 transition disabled:opacity-50 disabled:cursor-not-allowed">
       <span x-show="!busy" x-text="uploadLabel()"></span>
       <span x-show="busy && encrypting" x-text="'<%= t('file.encrypting').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %> ' + encryptProgress + '%'"></span>
       <span x-show="busy && uploading"><%= t('file.uploading') %></span>
@@ -60,23 +60,23 @@
 
     <!-- Progress Bar -->
     <div x-show="busy" class="mt-4">
-      <div class="w-full bg-gray-200 rounded-full h-3">
-        <div class="bg-blue-600 h-3 rounded-full progress-bar" :style="'width: ' + totalProgress + '%'"></div>
+      <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3">
+        <div class="bg-blue-600 dark:bg-blue-500 h-3 rounded-full progress-bar" :style="'width: ' + totalProgress + '%'"></div>
       </div>
-      <p class="text-sm text-gray-500 mt-1 text-center" x-text="statusText"></p>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 text-center" x-text="statusText"></p>
     </div>
 
     <!-- Result -->
     <div x-show="finished" class="mt-6 border rounded-lg p-4 text-center"
-         :class="failCount === 0 ? 'bg-green-50 border-green-200' : (successCount > 0 ? 'bg-yellow-50 border-yellow-200' : 'bg-red-50 border-red-200')">
+         :class="failCount === 0 ? 'bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800' : (successCount > 0 ? 'bg-yellow-50 dark:bg-yellow-900/30 border-yellow-200 dark:border-yellow-800' : 'bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800')">
       <p class="font-medium"
-         :class="failCount === 0 ? 'text-green-800' : (successCount > 0 ? 'text-yellow-800' : 'text-red-800')">
+         :class="failCount === 0 ? 'text-green-800 dark:text-green-300' : (successCount > 0 ? 'text-yellow-800 dark:text-yellow-300' : 'text-red-800 dark:text-red-300')">
         <span x-show="failCount === 0">✅</span><span x-show="failCount > 0">⚠️</span>
         <span x-text="resultText()"></span>
       </p>
       <div class="mt-3 flex justify-center gap-3">
-        <a href="/files" class="text-blue-600 hover:underline text-sm"><%= t('nav.files') %></a>
-        <a href="/files/upload" class="text-blue-600 hover:underline text-sm"><%= t('nav.upload_another') %></a>
+        <a href="/files" class="text-blue-600 dark:text-blue-400 hover:underline text-sm"><%= t('nav.files') %></a>
+        <a href="/files/upload" class="text-blue-600 dark:text-blue-400 hover:underline text-sm"><%= t('nav.upload_another') %></a>
       </div>
     </div>
   </div>

@@ -43,6 +43,12 @@ Generate RSA-4096 or RSA-2048 key pairs directly in your browser using the Web C
 
 Email-based registration and login (with email verification), password change with confirmation, password reset flow, account deletion with all data cleanup, admin panel.
 
+### 🎨 Light / Dark Theme
+
+- One-click light/dark theme toggle in the top bar, persisted in localStorage
+- Follows system preference by default; theme applied before render to avoid dark-mode flash
+- Full dark-mode coverage across all pages (forms, modals, toasts)
+
 ### 🌐 Multi-Language Support
 
 English and Chinese (中文) supported. Easy to add more languages.
@@ -381,11 +387,12 @@ npm run dev
 
 ### Test Coverage
 
-- **151 tests** (SQLite) / **151 tests** (PostgreSQL 16) — dual-run on both databases
+- **161 tests** (SQLite) / **161 tests** (PostgreSQL 16) — dual-run on both databases
 - Database operations + 64 API integration tests covering all endpoints
 - 8 storage contract tests (LocalStorage) + 14 with S3 (local MinIO)
 - 6 upload-channel tests (large-file uploads, temp-file cleanup, streaming)
 - 8 multi-file upload tests (multi-select/drag, queue UI, 100-file cap, batch upload, zh/en i18n)
+- 10 dark-theme tests (darkMode config, flash-free init, toggle button, dark: variants, i18n)
 - Run: `cd server && npm test` · PostgreSQL: `TEST_DB=postgres npm test` · S3: `TEST_STORAGE=s3 npm test`
 
 ---
