@@ -94,8 +94,11 @@
     noPublicKey: '<%= t('file.no_public_key').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
     batchSuccess: '<%= t('file.upload_batch_success').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
     batchPartial: '<%= t('file.upload_batch_partial').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
+    maxFilesLimit: '<%= t('file.max_files_limit').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>',
     failed: '<%= t('common.failed').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>'
   };
+
+  const MAX_FILES_PER_BATCH = 100;
 
   function fileUploader() {
     return {
@@ -135,14 +138,25 @@
 
       addFiles(fileList) {
         const files = Array.from(fileList || []);
-        for (const f of files) {
+        if (files.length === 0) return;
+        // 数量限制：队列最多 MAX_FILES_PER_BATCH 个文件
+        const remaining = MAX_FILES_PER_BATCH - this.queue.length;
+        if (remaining <= 0) {
+          showError(TXT.maxFilesLimit.replace('{count}', MAX_FILES_PER_BATCH));
+          const input = document.getElementById('file-input');
+          if (input) input.value = '';
+          return;
+        }
+        const accepted = files.slice(0, remaining);
+        if (accepted.length < files.length) {
+          showError(TXT.maxFilesLimit.replace('{count}', MAX_FILES_PER_BATCH));
+        }
+        for (const f of accepted) {
           this.queue.push({ uid: ++this.uidCounter, file: f, status: 'pending', error: '' });
         }
-        if (files.length > 0) {
-          this.finished = false;
-          this.successCount = 0;
-          this.failCount = 0;
-        }
+        this.finished = false;
+        this.successCount = 0;
+        this.failCount = 0;
         // 重置 input，允许再次选择相同文件
         const input = document.getElementById('file-input');
         if (input) input.value = '';

@@ -85,6 +85,19 @@ describe("上传页面多文件支持", () => {
 		expect(res.text).toContain("uploadLabel()");
 	});
 
+	it("数量限制：一次最多 100 个文件（超限截断并提示）", async () => {
+		const res = await request(app).get("/files/upload").set("Cookie", cookies);
+		expect(res.status).toBe(200);
+		// 上限常量与截断逻辑
+		expect(res.text).toContain("MAX_FILES_PER_BATCH = 100");
+		expect(res.text).toContain("MAX_FILES_PER_BATCH - this.queue.length");
+		expect(res.text).toContain("files.slice(0, remaining)");
+		// 超限提示走 toast
+		expect(res.text).toContain("TXT.maxFilesLimit");
+		// 页面提示文案含数量上限
+		expect(res.text).toContain("最多 100 个");
+	});
+
 	it("英文环境下渲染英文多文件文案", async () => {
 		const user = await dbGet("SELECT id FROM users WHERE email = ?", ["multi@test.com"]);
 		await dbRun("UPDATE users SET locale = 'en' WHERE id = ?", [user!.id]);
@@ -163,6 +176,7 @@ describe("多文件上传 i18n 词条", () => {
 		const keys = [
 			"file.drop_multi",
 			"file.multi_hint",
+			"file.max_files_limit",
 			"file.upload_n",
 			"file.queue_count",
 			"file.clear_all",

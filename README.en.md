@@ -25,7 +25,7 @@ Generate RSA-4096 or RSA-2048 key pairs directly in your browser using the Web C
 - Files are encrypted in the browser **before upload** — server stores only ciphertext
 - Decryption happens in the browser **after download**
 - All password entries — key generation, private-key import, share-code creation, redeem, and account deletion — use a **masked input dialog**, never a plaintext browser prompt
-- The upload page supports **selecting or dragging multiple files at once**; files are encrypted and uploaded one by one (each with its own encryption key), and a single failure never blocks the rest
+- The upload page supports **selecting or dragging multiple files at once** (up to 100); files are encrypted and uploaded one by one (each with its own encryption key), and a single failure never blocks the rest
 
 ### 📤 Secure File Sharing via Share Codes
 
@@ -381,11 +381,11 @@ npm run dev
 
 ### Test Coverage
 
-- **150 tests** (SQLite) / **150 tests** (PostgreSQL 16) — dual-run on both databases
+- **151 tests** (SQLite) / **151 tests** (PostgreSQL 16) — dual-run on both databases
 - Database operations + 64 API integration tests covering all endpoints
 - 8 storage contract tests (LocalStorage) + 14 with S3 (local MinIO)
 - 6 upload-channel tests (large-file uploads, temp-file cleanup, streaming)
-- 7 multi-file upload tests (multi-select/drag, queue UI, batch upload, zh/en i18n)
+- 8 multi-file upload tests (multi-select/drag, queue UI, 100-file cap, batch upload, zh/en i18n)
 - Run: `cd server && npm test` · PostgreSQL: `TEST_DB=postgres npm test` · S3: `TEST_STORAGE=s3 npm test`
 
 ---
