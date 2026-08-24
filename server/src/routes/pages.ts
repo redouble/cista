@@ -5,7 +5,7 @@ import { authMiddleware, optionalAuth } from "../middleware/auth.js";
 import { getTranslations } from "../i18n/index.js";
 import { config } from "../config.js";
 
-const APP_VERSION = "0.1.0-alpha.16";
+const APP_VERSION = "0.1.0-alpha.17";
 
 export const pagesRouter = Router();
 

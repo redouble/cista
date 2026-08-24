@@ -21,12 +21,12 @@
       const container = document.getElementById('share-list');
 
       if (!data.codes || data.codes.length === 0) {
-        container.innerHTML = '<div class="text-center py-12 text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-800 border rounded-xl"><div class="text-4xl mb-3">🔗</div><p><%= t("share.no_codes") %></p></div>';
+        container.innerHTML = '<div class="text-center py-12 text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-800 border dark:border-gray-700/50 rounded-xl"><div class="text-4xl mb-3">🔗</div><p><%= t("share.no_codes") %></p></div>';
         return;
       }
 
       container.innerHTML = data.codes.map(c => `
-        <div class="bg-white dark:bg-gray-800 border rounded-xl p-4 flex items-center justify-between hover:shadow-sm transition">
+        <div class="bg-white dark:bg-gray-800 border dark:border-gray-700/50 rounded-xl p-4 flex items-center justify-between hover:shadow-sm transition">
           <div>
             <code class="font-mono font-bold text-lg ${c.is_active ? 'text-green-700' : 'text-gray-400'}">${c.code}</code>
             <p class="text-xs text-gray-500 dark:text-gray-400">

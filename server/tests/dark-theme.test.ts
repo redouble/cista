@@ -85,10 +85,10 @@ describe("页面渲染 dark: 变体样式", () => {
 		const res = await request(app).get("/files/upload").set("Cookie", cookies);
 		expect(res.status).toBe(200);
 		expect(res.text).toContain("dark:bg-gray-900");
-		expect(res.text).toContain("dark:border-gray-600"); // 拖拽区边框
+		expect(res.text).toContain("dark:border-gray-600/50"); // 拖拽区边框（柔化透明度）
 		// 批量结果横幅动态 :class 的暗色变体
 		expect(res.text).toContain("dark:bg-green-900/30");
-		expect(res.text).toContain("dark:border-red-800");
+		expect(res.text).toContain("dark:border-red-800/40");
 	});
 
 	it("文件列表页包含暗色变体", async () => {
@@ -112,6 +112,8 @@ describe("暗色兜底样式与 i18n", () => {
 		expect(res.status).toBe(200);
 		expect(res.text).toContain(".dark { color-scheme: dark; }");
 		expect(res.text).toContain(".dark input, .dark select, .dark textarea");
+		// 输入框边框柔化为 gray-700
+		expect(res.text).toContain("rgb(55 65 81)");
 	});
 
 	it("theme.toggle 词条中英齐全", () => {

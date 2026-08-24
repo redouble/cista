@@ -53,7 +53,7 @@ Email-based registration and login (with email verification), password change wi
 
 - One-click light/dark theme toggle in the top bar, persisted in localStorage
 - Follows system preference by default; theme applied before render to avoid dark-mode flash
-- Full dark-mode coverage across all pages (forms, modals, toasts)
+- Full dark-mode coverage across all pages (forms, modals, toasts); borders use opacity modifiers to avoid harsh contrast in dark mode
 
 ### 🌐 Multi-Language Support
 
