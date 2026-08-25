@@ -58,6 +58,7 @@ Email-based registration and login (with email verification), password change wi
 ### 📝 Whiteboard Real-Time Collaboration (E2EE)
 
 - Create a whiteboard and invite a registered user via an 8-character share code (registered mode only)
+- Unified redeem page: enter a share code and the system automatically detects whether it is a file share or a whiteboard
 - CodeMirror 6 editor with Markdown syntax highlighting, light/dark theme aware
 - Bidirectional real-time collaborative editing powered by Yjs CRDT over WebSocket, with automatic reconnection
 - Zero-knowledge encryption: content is stored and transmitted as AES-GCM-encrypted Yjs updates; the DEK is distributed encrypted with each member's public key; all encryption/decryption happens locally in the browser — the server never sees plaintext
@@ -400,7 +401,7 @@ npm run dev
 
 ### Test Coverage
 
-- **208 tests** (SQLite) / **208 tests** (PostgreSQL 16) — dual-run on both databases
+- **216 tests** (SQLite) / **216 tests** (PostgreSQL 16) — dual-run on both databases
 - Database operations + 64 API integration tests covering all endpoints
 - 8 storage contract tests (LocalStorage) + 14 with S3 (local MinIO)
 - 6 upload-channel tests (large-file uploads, temp-file cleanup, streaming)

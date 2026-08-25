@@ -2,23 +2,34 @@
 
 <div class="max-w-md mx-auto px-4 py-16" x-data="shareRedeemer()">
   <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border dark:border-gray-700/50 p-8">
-    <h1 class="text-2xl font-bold text-center mb-2"><%= t('share.download') %></h1>
-    <p class="text-gray-500 dark:text-gray-400 text-center text-sm mb-8"><%= t('share.enter_code') %></p>
+    <h1 class="text-2xl font-bold text-center mb-2"><%= t('share.redeem_unified') %></h1>
+    <p class="text-gray-500 dark:text-gray-400 text-center text-sm mb-8"><%= t('share.redeem_unified_desc') %></p>
 
     <div id="error-message" class="hidden bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800/40 text-red-700 dark:text-red-400 px-4 py-3 rounded-lg mb-4 text-sm"></div>
 
-    <form @submit.prevent="redeem()" class="space-y-4">
+    <!-- Ambiguous code: let user choose -->
+    <div x-show="ambiguous" class="mb-4 space-y-2">
+      <p class="text-sm text-gray-600 dark:text-gray-300 mb-2"><%= t('share.ambiguous_hint') %></p>
+      <button @click="redeemFile()" class="w-full bg-blue-600 dark:bg-blue-500 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 dark:hover:bg-blue-600 transition text-sm">
+        📄 <%= t('share.download') %>
+      </button>
+      <button @click="joinWhiteboard()" class="w-full bg-green-600 dark:bg-green-500 text-white py-2.5 rounded-lg font-medium hover:bg-green-700 dark:hover:bg-green-600 transition text-sm">
+        📝 <%= t('whiteboard.join') %>
+      </button>
+    </div>
+
+    <form @submit.prevent="resolveAndRedeem()" class="space-y-4" x-show="!ambiguous">
       <div>
         <input type="text" x-model="code" maxlength="8" class="w-full px-4 py-3 border-2 border-gray-300 dark:border-gray-600/50 rounded-lg text-center text-2xl font-mono font-bold tracking-widest uppercase focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-400 outline-none" placeholder="ABCDEF12">
       </div>
       <button type="submit" :disabled="loading || code.length < 4" class="w-full bg-blue-600 dark:bg-blue-500 text-white py-3 rounded-lg font-medium hover:bg-blue-700 dark:hover:bg-blue-600 transition disabled:opacity-50">
-        <span x-show="!loading"><%= t('share.download') %></span>
-        <span x-show="loading"><%= t('file.decrypting') %></span>
+        <span x-show="!loading"><%= t('share.redeem_unified') %></span>
+        <span x-show="loading"><%= t('share.verifying') %></span>
       </button>
     </form>
 
     <!-- Progress -->
-    <div x-show="loading" class="mt-4">
+    <div x-show="loading && !ambiguous" class="mt-4">
       <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3">
         <div class="bg-blue-600 dark:bg-blue-500 h-3 rounded-full progress-bar" :style="'width: ' + progress + '%'"></div>
       </div>
@@ -34,11 +45,84 @@
       loading: false,
       progress: 0,
       statusText: '',
+      ambiguous: false,
+      resolvedType: '',
 
-      async redeem() {
+      async resolveAndRedeem() {
         this.loading = true;
-        this.progress = 0;
-        this.statusText = 'Verifying share code...';
+        this.progress = 5;
+        this.ambiguous = false;
+        this.statusText = '<%= t("share.verifying").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>';
+
+        try {
+          const res = await fetch('/api/shares/resolve', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: this.code.toUpperCase() }),
+          });
+          const data = await res.json();
+
+          if (data.type === 'invalid') {
+            showError('<%= t("share.invalid_code").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>');
+            this.loading = false;
+            return;
+          }
+
+          if (data.type === 'ambiguous') {
+            this.ambiguous = true;
+            this.loading = false;
+            return;
+          }
+
+          if (data.type === 'file') {
+            if (data.file && !data.file.valid) {
+              const reasons = { revoked: '<%= t("share.revoked").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>', expired: '<%= t("share.expired").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>', limit_reached: '<%= t("share.invalid_code").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>' };
+              showError(reasons[data.file.reason] || '<%= t("share.invalid_code").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>');
+              this.loading = false;
+              return;
+            }
+            if (data.file && data.file.requiresAuth) {
+              showError('<%= t("share.login_required").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>');
+              this.loading = false;
+              return;
+            }
+            this.resolvedType = 'file';
+            await this.redeemFile();
+            return;
+          }
+
+          if (data.type === 'whiteboard') {
+            if (data.whiteboard && data.whiteboard.requiresAuth) {
+              showError('<%= t("share.login_required_whiteboard").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>');
+              this.loading = false;
+              return;
+            }
+            if (data.whiteboard && !data.whiteboard.isActive) {
+              showError('<%= t("whiteboard.closed").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>');
+              this.loading = false;
+              return;
+            }
+            if (data.whiteboard && !data.whiteboard.isMember) {
+              showError('<%= t("whiteboard.not_member").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>');
+              this.loading = false;
+              return;
+            }
+            this.resolvedType = 'whiteboard';
+            await this.joinWhiteboard();
+            return;
+          }
+
+          this.loading = false;
+        } catch (e) {
+          showError(e.message);
+          this.loading = false;
+        }
+      },
+
+      async redeemFile() {
+        this.loading = true;
+        this.progress = 10;
+        this.statusText = '<%= t("share.verifying").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>';
 
         try {
           // Step 1: Redeem the code
@@ -56,7 +140,7 @@
           }
 
           this.progress = 20;
-          this.statusText = 'Decrypting file key...';
+          this.statusText = '<%= t("share.decrypting_key").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>';
 
           const file = data.file;
 
@@ -65,7 +149,7 @@
           if (file.shareType === 'unregistered' && file.tempPrivateKeyEncrypted) {
             // Unregistered share: decrypt with temp private key
             this.progress = 30;
-            this.statusText = 'Decrypting with temporary key...';
+            this.statusText = '<%= t("share.decrypting_temp").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>';
 
             const tempPrivateKeyRaw = base64ToArrayBuffer(file.tempPrivateKeyEncrypted);
             const tempPrivateKey = await crypto.subtle.importKey(
@@ -75,14 +159,14 @@
             );
 
             this.progress = 40;
-            this.statusText = 'Decrypting data key...';
+            this.statusText = '<%= t("share.decrypting_key").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>';
 
             const encryptedKey = base64ToArrayBuffer(file.encryptedKey);
             dek = await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, tempPrivateKey, encryptedKey);
           } else {
             // Registered share: decrypt with user's own private key
             this.progress = 30;
-            this.statusText = 'Retrieving private key...';
+            this.statusText = '<%= t("share.retrieving_key").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>';
 
             const privateKey = await CistaKeystore.getPrivateKey('<%= t('key.decrypt_password_prompt').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>');
             if (!privateKey) {
@@ -91,14 +175,14 @@
             }
 
             this.progress = 40;
-            this.statusText = 'Decrypting data key...';
+            this.statusText = '<%= t("share.decrypting_key").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>';
 
             const encryptedKey = base64ToArrayBuffer(file.encryptedKey);
             dek = await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, privateKey, encryptedKey);
           }
 
           this.progress = 60;
-          this.statusText = 'Decrypting file...';
+          this.statusText = '<%= t("file.decrypting").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>';
 
           // Step: Import DEK and decrypt file
           const aesKey = await crypto.subtle.importKey('raw', dek, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
@@ -121,14 +205,40 @@
           URL.revokeObjectURL(url);
 
           this.progress = 100;
-          this.statusText = 'Download complete!';
+          this.statusText = '<%= t("share.downloaded").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>';
         } catch (err) {
           console.error('Redeem failed:', err);
           showError('Failed to download: ' + err.message);
         } finally {
           setTimeout(() => { this.loading = false; }, 1000);
         }
-      }
+      },
+
+      async joinWhiteboard() {
+        this.loading = true;
+        this.progress = 50;
+        this.statusText = '<%= t("common.loading").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>';
+
+        try {
+          const res = await fetch('/api/whiteboards/join', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: this.code.toUpperCase() }),
+          });
+          const data = await res.json();
+          if (!data.success) {
+            showError(data.error || '<%= t("whiteboard.invalid_code").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>');
+            this.loading = false;
+            return;
+          }
+          this.progress = 100;
+          showSuccess('<%= t("whiteboard.join_success").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>');
+          window.location.href = '/whiteboards/' + data.whiteboardId;
+        } catch (e) {
+          showError(e.message);
+          this.loading = false;
+        }
+      },
     }
   }
 

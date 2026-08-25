@@ -596,6 +596,42 @@ describe("Shares API", () => {
 		expect(res.status).toBe(401);
 	});
 
+	it("POST /api/shares/resolve should identify a file share code", async () => {
+		const res = await request(app)
+			.post("/api/shares/resolve")
+			.set("Cookie", aliceCookies)
+			.send({ code: shareCode });
+		expect(res.status).toBe(200);
+		expect(res.body.type).toBe("file");
+		expect(res.body.file).toBeDefined();
+		expect(res.body.file.valid).toBe(true);
+		expect(res.body.file.shareType).toBe("registered");
+	});
+
+	it("POST /api/shares/resolve should flag requiresAuth for registered file when anonymous", async () => {
+		const res = await request(app)
+			.post("/api/shares/resolve")
+			.send({ code: shareCode });
+		expect(res.status).toBe(200);
+		expect(res.body.type).toBe("file");
+		expect(res.body.file.requiresAuth).toBe(true);
+	});
+
+	it("POST /api/shares/resolve should return invalid for unknown code", async () => {
+		const res = await request(app)
+			.post("/api/shares/resolve")
+			.send({ code: "ZZZZZZZZ" });
+		expect(res.status).toBe(200);
+		expect(res.body.type).toBe("invalid");
+	});
+
+	it("POST /api/shares/resolve should reject missing code", async () => {
+		const res = await request(app)
+			.post("/api/shares/resolve")
+			.send({});
+		expect(res.status).toBe(400);
+	});
+
 	it("DELETE /api/shares/:id should revoke share code", async () => {
 		const res = await request(app)
 			.delete(`/api/shares/${shareId}`)

@@ -191,6 +191,8 @@ pm run build 增加 scripts/copy-assets.mjs 复制 EJS 视图到 dist/views；se
 | T-319 | 文件夹与文件管理：迁移 v4（folders 表 + files.folder_id）；文件夹创建/重命名/删除（仅空）API；文件改名/移动/复制 API（复制含存储配额检查、密文原样复制无需重加密）；files.ejs 文件夹导航栏 + 文件操作按钮 + 移动/复制目标选择模态框；上传页 folderId 透传（URL 参数）；footer 通用文本输入模态框（promptText） | P1 | 无 | L | ✅已完成（2026-08-22，folder-ops 测试 19 用例，全套 180 通过）|
 | T-320 | 白板实时协作（端到端加密）：迁移 v5（whiteboards/whiteboard_members/whiteboard_updates 三表，服务端仅存密文）；创建/兑换/详情/state/添加成员/关闭 API（仅 registered 模式，分享码 8 位）；WebSocket 实时通道（/ws/whiteboards/:id，Cookie JWT 鉴权 + 成员校验，密文转发与持久化，关闭广播）；Yjs CRDT + CodeMirror 6 Markdown 高亮编辑器（esm.sh importmap，暗色主题 Compartment 切换）；列表/兑换/编辑器三页面 + 导航入口；i18n 中英 33 词条 | P1 | 无 | L | ✅已完成（2026-08-25，whiteboard 测试 28 用例含 WS 集成，全套 208 通过）|
 
+| T-321 | 统一分享码兑换：合并 /shares/redeem 与 /whiteboards/join 两个兑换入口为单一页面；新增 POST /api/shares/resolve 自动识别分享码类型（文件分享/白板/碰撞歧义/无效），兑换页先 resolve 再分流（文件走下载解密流、白板走加入跳转）；/whiteboards/join 302 重定向到统一页；碰撞歧义码提供二选一；导航与白板列表入口文案统一为「兑换分享码」；i18n 中英 6 词条 | P1 | T-320 | M | ✅已完成（2026-08-25，resolve API + 统一兑换页 + 重定向，新增 8 用例，全套 216 通过）|
+
 ### M4 增长（提升付费转化）
 
 | 编号 | 任务 | 优先级 | 依赖 | 工作量 |

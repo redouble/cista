@@ -458,15 +458,84 @@ describe("页面渲染与 i18n", () => {
 		const res = await request(app).get("/whiteboards").set("Cookie", cookiesA);
 		expect(res.status).toBe(200);
 		expect(res.text).toContain("wb-list");
-		expect(res.text).toContain("/whiteboards/join");
+		expect(res.text).toContain("/shares/redeem");
 	});
 
-	it("加入页渲染", async () => {
+	it("加入页重定向到统一兑换页", async () => {
 		const res = await request(app)
 			.get("/whiteboards/join")
 			.set("Cookie", cookiesA);
+		expect(res.status).toBe(302);
+		expect(res.headers.location).toBe("/shares/redeem");
+	});
+
+	it("统一兑换页渲染（含自动识别提示）", async () => {
+		const res = await request(app).get("/shares/redeem").set("Cookie", cookiesA);
 		expect(res.status).toBe(200);
 		expect(res.text).toContain("ABCDEF12");
+		expect(res.text).toContain("/api/shares/resolve");
+	});
+
+	it("resolve 识别白板码（成员）", async () => {
+		const create = await request(app)
+			.post("/api/whiteboards")
+			.set("Cookie", cookiesA)
+			.send({
+				name: "resolve测试白板",
+				targetEmail: "wbb@test.com",
+				encryptedDek: "AA==",
+				memberEncryptedDek: "AA==",
+			});
+		const res = await request(app)
+			.post("/api/shares/resolve")
+			.set("Cookie", cookiesB)
+			.send({ code: create.body.code });
+		expect(res.status).toBe(200);
+		expect(res.body.type).toBe("whiteboard");
+		expect(res.body.whiteboard.isMember).toBe(true);
+		expect(res.body.whiteboard.isActive).toBe(true);
+		expect(res.body.whiteboard.name).toBe("resolve测试白板");
+	});
+
+	it("resolve 白板码：未登录提示需要登录", async () => {
+		const create = await request(app)
+			.post("/api/whiteboards")
+			.set("Cookie", cookiesA)
+			.send({
+				name: "resolve匿名测试",
+				targetEmail: "wbb@test.com",
+				encryptedDek: "AA==",
+				memberEncryptedDek: "AA==",
+			});
+		const res = await request(app)
+			.post("/api/shares/resolve")
+			.send({ code: create.body.code });
+		expect(res.status).toBe(200);
+		expect(res.body.type).toBe("whiteboard");
+		expect(res.body.whiteboard.requiresAuth).toBe(true);
+	});
+
+	it("resolve 白板码：非成员标记", async () => {
+		const create = await request(app)
+			.post("/api/whiteboards")
+			.set("Cookie", cookiesA)
+			.send({
+				name: "resolve非成员测试",
+				targetEmail: "wbb@test.com",
+				encryptedDek: "AA==",
+				memberEncryptedDek: "AA==",
+			});
+		const login = await request(app)
+			.post("/api/auth/login")
+			.send({ email: "wbc@test.com", password: "Whiteboard3" });
+		const cookiesC = (login.headers["set-cookie"] as unknown as string[]) || [];
+		const res = await request(app)
+			.post("/api/shares/resolve")
+			.set("Cookie", cookiesC)
+			.send({ code: create.body.code });
+		expect(res.status).toBe(200);
+		expect(res.body.type).toBe("whiteboard");
+		expect(res.body.whiteboard.isMember).toBe(false);
 	});
 
 	it("编辑器页渲染（成员）：含 CodeMirror/Yjs 依赖与白板名", async () => {

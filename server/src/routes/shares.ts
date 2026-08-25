@@ -275,6 +275,79 @@ sharesRouter.delete(
 	},
 );
 
+
+// POST /api/shares/resolve — 统一分享码解析（自动判断文件分享 / 白板）
+sharesRouter.post(
+	"/resolve",
+	optionalAuth,
+	async (req: Request, res: Response) => {
+		try {
+			const { code } = req.body;
+			if (!code)
+				return res.status(400).json({ error: "Share code is required" });
+
+			const upperCode = String(code).toUpperCase();
+
+			// 查文件分享码
+			const share = await dbGet("SELECT * FROM share_codes WHERE code = ?", [upperCode]);
+			// 查白板分享码
+			const wb = await dbGet("SELECT * FROM whiteboards WHERE code = ?", [upperCode]);
+
+			if (!share && !wb) {
+				return res.json({ type: "invalid" });
+			}
+
+			const result: Record<string, any> = {};
+
+			if (share) {
+				let fileValid = true;
+				let reason = "";
+				if (!share.is_active) { fileValid = false; reason = "revoked"; }
+				else if (share.expires_at && new Date(share.expires_at) < new Date()) { fileValid = false; reason = "expired"; }
+				else if (share.download_count >= share.max_downloads) { fileValid = false; reason = "limit_reached"; }
+
+				const file = await dbGet("SELECT name, size FROM files WHERE id = ?", [share.file_id]);
+				result.file = {
+					valid: fileValid,
+					reason,
+					fileName: file?.name || "Unknown",
+					fileSize: file?.size || 0,
+					shareType: share.share_type,
+					requiresAuth: share.share_type === "registered" && !req.user,
+				};
+			}
+
+			if (wb) {
+				let isMember = false;
+				if (req.user) {
+					const member = await dbGet(
+						"SELECT id FROM whiteboard_members WHERE whiteboard_id = ? AND user_id = ?",
+						[wb.id, req.user.id],
+					);
+					isMember = !!member;
+				}
+				result.whiteboard = {
+					name: wb.name,
+					isActive: !!wb.is_active,
+					isMember,
+					requiresAuth: !req.user,
+				};
+			}
+
+			if (share && wb) {
+				return res.json({ type: "ambiguous", ...result });
+			}
+			if (share) {
+				return res.json({ type: "file", ...result });
+			}
+			return res.json({ type: "whiteboard", ...result });
+		} catch (err) {
+			console.error("Resolve share code error:", err);
+			res.status(500).json({ error: "Internal server error" });
+		}
+	},
+);
+
 // GET /api/shares/verify/:code
 sharesRouter.get("/verify/:code", async (req: Request, res: Response) => {
 	const share = await dbGet("SELECT * FROM share_codes WHERE code = ?", [

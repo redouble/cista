@@ -5,7 +5,7 @@ import { authMiddleware, optionalAuth } from "../middleware/auth.js";
 import { getTranslations } from "../i18n/index.js";
 import { config } from "../config.js";
 
-const APP_VERSION = "0.1.0-alpha.18";
+const APP_VERSION = "0.1.0-alpha.19";
 
 export const pagesRouter = Router();
 
@@ -220,15 +220,11 @@ pagesRouter.get(
 	},
 );
 
-// GET /whiteboards/join
+// GET /whiteboards/join — 已并入统一兑换页 /shares/redeem（自动判断文件/白板）
 pagesRouter.get(
 	"/whiteboards/join",
-	authMiddleware,
 	(req: Request, res: Response) => {
-		renderWithI18n(res, "whiteboard-join", {
-			locale: getLocale(req),
-			user: req.user,
-		});
+		res.redirect("/shares/redeem");
 	},
 );
 
