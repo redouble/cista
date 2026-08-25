@@ -12,8 +12,12 @@ import { keysRouter } from "./routes/keys.js";
 import { filesRouter, cleanUploadTmp } from "./routes/files.js";
 import { foldersRouter } from "./routes/folders.js";
 import { sharesRouter } from "./routes/shares.js";
+import { whiteboardsRouter } from "./routes/whiteboards.js";
 import { adminRouter } from "./routes/admin.js";
 import { pagesRouter } from "./routes/pages.js";
+import http from "http";
+import { WebSocketServer } from "ws";
+import { handleWhiteboardConnection } from "./ws/whiteboardWs.js";
 
 const app = express();
 
@@ -56,6 +60,7 @@ app.use("/api/keys", keysRouter);
 app.use("/api/files", filesRouter);
 app.use("/api/folders", foldersRouter);
 app.use("/api/shares", sharesRouter);
+app.use("/api/whiteboards", whiteboardsRouter);
 app.use("/api/admin", adminRouter);
 
 // Page routes
@@ -74,6 +79,26 @@ app.use(
 	},
 );
 
+/**
+ * 白板实时通道挂载：/ws/whiteboards/:id（鉴权在连接处理中完成）。
+ * 独立导出以便测试中手动挂载到自建 http server。
+ */
+export function attachWhiteboardWs(server: http.Server): void {
+	const wss = new WebSocketServer({ noServer: true });
+	server.on("upgrade", (req, socket, head) => {
+		const m = /^\/ws\/whiteboards\/([A-Za-z0-9-]+)/.exec(req.url || "");
+		if (!m) {
+			socket.destroy();
+			return;
+		}
+		wss.handleUpgrade(req, socket, head, (ws) => {
+			handleWhiteboardConnection(ws, req, m[1]).catch(() => {
+				ws.close(1011, "internal error");
+			});
+		});
+	});
+}
+
 // Initialize and start (skip listening in test mode)
 async function start() {
 	try {
@@ -84,7 +109,9 @@ async function start() {
 			// In test mode, app is used via supertest, no need to listen
 			return;
 		}
-		app.listen(config.port, config.host, () => {
+		const server = http.createServer(app);
+		attachWhiteboardWs(server);
+		server.listen(config.port, config.host, () => {
 			console.log(
 				`🔒 Cista (密匣) server running at http://${config.host}:${config.port}`,
 			);

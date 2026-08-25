@@ -189,6 +189,7 @@ pm run build 增加 scripts/copy-assets.mjs 复制 EJS 视图到 dist/views；se
 | T-317 | 上传页多文件支持：文件选择框 multiple 一次多选 + 拖拽多文件入队，队列逐个加密上传（公钥获取一次复用、每文件独立 DEK），单项状态（等待/加密/上传/完成/失败）+ 移除/清空 + 批量结果汇总（全部成功/部分失败），单文件失败不阻塞其余文件 | P2 | 无 | M | ✅已完成（2026-08-22，files-upload 队列改造 + 中英 i18n 13 词条 + multi-upload 测试 8 用例，全套 151 通过；含单次最多 100 个文件数量限制，超限截断并 toast 提示）|
 | T-318 | Web 界面浅色/暗色双主题：全部视图批量添加 Tailwind dark: 变体（22 个 EJS），header 渲染前主题初始化（localStorage 优先、默认跟随系统、防闪屏）+ tailwind darkMode class 配置，顶栏主题切换按钮（🌙/☀️ 持久化切换），全局暗色兜底 CSS（表单控件/原生元素），动态 :class 绑定暗色适配 | P2 | 无 | L | ✅已完成（2026-08-22，dark-theme 测试 10 用例，全套 161 通过；2026-08-22 追加边框柔化：全部暗色边框加透明度修饰符、裸 border 补齐暗色变体、输入框边框柔化，版本 0.1.0-alpha.17）|
 | T-319 | 文件夹与文件管理：迁移 v4（folders 表 + files.folder_id）；文件夹创建/重命名/删除（仅空）API；文件改名/移动/复制 API（复制含存储配额检查、密文原样复制无需重加密）；files.ejs 文件夹导航栏 + 文件操作按钮 + 移动/复制目标选择模态框；上传页 folderId 透传（URL 参数）；footer 通用文本输入模态框（promptText） | P1 | 无 | L | ✅已完成（2026-08-22，folder-ops 测试 19 用例，全套 180 通过）|
+| T-320 | 白板实时协作（端到端加密）：迁移 v5（whiteboards/whiteboard_members/whiteboard_updates 三表，服务端仅存密文）；创建/兑换/详情/state/添加成员/关闭 API（仅 registered 模式，分享码 8 位）；WebSocket 实时通道（/ws/whiteboards/:id，Cookie JWT 鉴权 + 成员校验，密文转发与持久化，关闭广播）；Yjs CRDT + CodeMirror 6 Markdown 高亮编辑器（esm.sh importmap，暗色主题 Compartment 切换）；列表/兑换/编辑器三页面 + 导航入口；i18n 中英 33 词条 | P1 | 无 | L | ✅已完成（2026-08-25，whiteboard 测试 28 用例含 WS 集成，全套 208 通过）|
 
 ### M4 增长（提升付费转化）
 

@@ -5,7 +5,7 @@ import { authMiddleware, optionalAuth } from "../middleware/auth.js";
 import { getTranslations } from "../i18n/index.js";
 import { config } from "../config.js";
 
-const APP_VERSION = "0.1.0-alpha.17";
+const APP_VERSION = "0.1.0-alpha.18";
 
 export const pagesRouter = Router();
 
@@ -204,6 +204,53 @@ pagesRouter.get(
 		renderWithI18n(res, "shares-redeem", {
 			locale: getLocale(req),
 			user: req.user,
+		});
+	},
+);
+
+// GET /whiteboards
+pagesRouter.get(
+	"/whiteboards",
+	authMiddleware,
+	(req: Request, res: Response) => {
+		renderWithI18n(res, "whiteboards", {
+			locale: getLocale(req),
+			user: req.user,
+		});
+	},
+);
+
+// GET /whiteboards/join
+pagesRouter.get(
+	"/whiteboards/join",
+	authMiddleware,
+	(req: Request, res: Response) => {
+		renderWithI18n(res, "whiteboard-join", {
+			locale: getLocale(req),
+			user: req.user,
+		});
+	},
+);
+
+// GET /whiteboards/:id — 编辑器页（成员校验）
+pagesRouter.get(
+	"/whiteboards/:id",
+	authMiddleware,
+	async (req: Request, res: Response) => {
+		const wb = await dbGet(
+			"SELECT * FROM whiteboards WHERE id = ? AND is_active = 1",
+			[req.params.id],
+		);
+		if (!wb) return res.redirect("/whiteboards");
+		const member = await dbGet(
+			"SELECT id FROM whiteboard_members WHERE whiteboard_id = ? AND user_id = ?",
+			[wb.id, req.user!.id],
+		);
+		if (!member) return res.redirect("/whiteboards");
+		renderWithI18n(res, "whiteboard-editor", {
+			locale: getLocale(req),
+			user: req.user,
+			whiteboard: wb,
 		});
 	},
 );

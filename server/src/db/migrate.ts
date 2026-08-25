@@ -217,12 +217,55 @@ async function addFolders(da: DataAccess): Promise<void> {
 	}
 }
 
+/** v5: 白板实时协作 — whiteboards / whiteboard_members / whiteboard_updates（服务端仅存密文） */
+async function addWhiteboards(da: DataAccess): Promise<void> {
+	const blobType = da.dialect === "postgres" ? "BYTEA" : "BLOB";
+	await da.dbRun(`
+    CREATE TABLE IF NOT EXISTS whiteboards (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      code TEXT NOT NULL UNIQUE,
+      encrypted_dek ${blobType} NOT NULL,
+      encrypted_dek_algorithm TEXT NOT NULL DEFAULT 'rsa-4096',
+      max_members INTEGER NOT NULL DEFAULT 5,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+	await da.dbRun(`
+    CREATE TABLE IF NOT EXISTS whiteboard_members (
+      id TEXT PRIMARY KEY,
+      whiteboard_id TEXT NOT NULL REFERENCES whiteboards(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      encrypted_dek ${blobType} NOT NULL,
+      joined_at TEXT NOT NULL
+    )
+  `);
+	// 自增 id 即全局顺序号：SQLite 用 AUTOINCREMENT，PostgreSQL 用 SERIAL
+	const pkCol =
+		da.dialect === "postgres"
+			? "id SERIAL PRIMARY KEY"
+			: "id INTEGER PRIMARY KEY AUTOINCREMENT";
+	await da.dbRun(`
+    CREATE TABLE IF NOT EXISTS whiteboard_updates (
+      ${pkCol},
+      whiteboard_id TEXT NOT NULL REFERENCES whiteboards(id) ON DELETE CASCADE,
+      encrypted_update ${blobType} NOT NULL,
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )
+  `);
+}
+
 /** 全部迁移（按 version 升序；新增迁移在此追加） */
 const migrations: Migration[] = [
 	{ version: 1, name: "baseline", up: baseline },
 	{ version: 2, name: "files_key_fingerprint", up: addFileKeyFingerprint },
 	{ version: 3, name: "share_last_downloaded_at", up: addShareLastDownloadedAt },
 	{ version: 4, name: "folders", up: addFolders },
+	{ version: 5, name: "whiteboards", up: addWhiteboards },
 ];
 
 /**

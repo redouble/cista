@@ -55,6 +55,13 @@ Email-based registration and login (with email verification), password change wi
 - Follows system preference by default; theme applied before render to avoid dark-mode flash
 - Full dark-mode coverage across all pages (forms, modals, toasts); borders use opacity modifiers to avoid harsh contrast in dark mode
 
+### 📝 Whiteboard Real-Time Collaboration (E2EE)
+
+- Create a whiteboard and invite a registered user via an 8-character share code (registered mode only)
+- CodeMirror 6 editor with Markdown syntax highlighting, light/dark theme aware
+- Bidirectional real-time collaborative editing powered by Yjs CRDT over WebSocket, with automatic reconnection
+- Zero-knowledge encryption: content is stored and transmitted as AES-GCM-encrypted Yjs updates; the DEK is distributed encrypted with each member's public key; all encryption/decryption happens locally in the browser — the server never sees plaintext
+
 ### 🌐 Multi-Language Support
 
 English and Chinese (中文) supported. Easy to add more languages.
@@ -393,7 +400,7 @@ npm run dev
 
 ### Test Coverage
 
-- **180 tests** (SQLite) / **180 tests** (PostgreSQL 16) — dual-run on both databases
+- **208 tests** (SQLite) / **208 tests** (PostgreSQL 16) — dual-run on both databases
 - Database operations + 64 API integration tests covering all endpoints
 - 8 storage contract tests (LocalStorage) + 14 with S3 (local MinIO)
 - 6 upload-channel tests (large-file uploads, temp-file cleanup, streaming)

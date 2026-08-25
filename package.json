@@ -1,6 +1,6 @@
 {
   "name": "cista",
-  "version": "0.1.0-alpha.17",
+  "version": "0.1.0-alpha.18",
   "description": "Cista - Zero-knowledge end-to-end encrypted file sharing system",
   "private": true,
   "scripts": {

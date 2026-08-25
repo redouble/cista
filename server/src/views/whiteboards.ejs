@@ -1,0 +1,212 @@
+<%- include('partials/header') %>
+
+<div class="max-w-4xl mx-auto px-4 py-8">
+  <div class="flex justify-between items-center mb-6 flex-wrap gap-3">
+    <div>
+      <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100"><%= t('whiteboard.title') %></h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mt-1"><%= t('whiteboard.subtitle') %></p>
+    </div>
+    <div class="flex gap-2">
+      <a href="/whiteboards/join" class="border border-green-300 dark:border-green-800/40 text-green-700 dark:text-green-400 px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-50 dark:hover:bg-green-900/30 transition">
+        📥 <%= t('whiteboard.join') %>
+      </a>
+      <button onclick="openCreateModal()" class="bg-blue-600 dark:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 dark:hover:bg-blue-600 transition">
+        ➕ <%= t('whiteboard.create') %>
+      </button>
+    </div>
+  </div>
+
+  <div id="wb-list" class="space-y-3">
+    <div class="text-center py-12 text-gray-500 dark:text-gray-400"><%= t('common.loading') %></div>
+  </div>
+</div>
+
+<!-- Create Modal -->
+<div id="create-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+  <div class="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-md w-full mx-4 shadow-xl">
+    <h3 class="text-lg font-bold mb-4"><%= t('whiteboard.create') %></h3>
+    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('whiteboard.name_label') %></label>
+    <input id="wb-name" type="text" maxlength="100" placeholder="<%= t('whiteboard.name_placeholder') %>"
+           class="w-full px-3 py-2 border dark:border-gray-700/50 rounded-lg mb-4 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-400 outline-none">
+    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('whiteboard.target_email') %></label>
+    <input id="wb-email" type="email" placeholder="user@example.com"
+           class="w-full px-3 py-2 border dark:border-gray-700/50 rounded-lg mb-1 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:focus:border-blue-400 outline-none">
+    <p class="text-xs text-gray-400 dark:text-gray-500 mb-4"><%= t('whiteboard.target_email_hint') %></p>
+    <div class="flex gap-3">
+      <button onclick="closeCreateModal()" class="flex-1 px-4 py-2 border dark:border-gray-700/50 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-800"><%= t('common.cancel') %></button>
+      <button id="create-btn" onclick="doCreate()" class="flex-1 bg-blue-600 dark:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 dark:hover:bg-blue-600 transition"><%= t('whiteboard.create') %></button>
+    </div>
+  </div>
+</div>
+
+<!-- Result Modal -->
+<div id="result-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+  <div class="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-md w-full mx-4 shadow-xl text-center">
+    <p class="text-green-800 dark:text-green-300 font-medium"><%= t('whiteboard.create_success') %></p>
+    <p class="text-sm text-gray-500 dark:text-gray-400 mt-2"><%= t('whiteboard.share_code') %></p>
+    <code id="result-code" class="text-3xl font-mono font-bold block my-3 text-gray-900 dark:text-gray-100"></code>
+    <div class="flex gap-3 mt-4">
+      <button onclick="copyToClipboard(document.getElementById('result-code').textContent)" class="flex-1 px-4 py-2 border dark:border-gray-700/50 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-800"><%= t('whiteboard.copy_code') %></button>
+      <a id="result-open" href="#" class="flex-1 bg-blue-600 dark:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 dark:hover:bg-blue-600 transition"><%= t('whiteboard.open') %></a>
+    </div>
+  </div>
+</div>
+
+<script>
+  const MSG = {
+    noBoards: '<%= t("whiteboard.no_boards").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    owner: '<%= t("whiteboard.owner").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    member: '<%= t("whiteboard.member").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    active: '<%= t("whiteboard.active").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    closed: '<%= t("whiteboard.closed").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    open: '<%= t("whiteboard.open").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    close: '<%= t("whiteboard.close").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    closeConfirm: '<%= t("whiteboard.close_confirm").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    shareCode: '<%= t("whiteboard.share_code").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    recipientNoKey: '<%= t("whiteboard.recipient_no_key").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    members: '<%= t("whiteboard.members").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  async function loadBoards() {
+    try {
+      const res = await fetch('/api/whiteboards/mine');
+      const data = await res.json();
+      const container = document.getElementById('wb-list');
+      if (!data.whiteboards || data.whiteboards.length === 0) {
+        container.innerHTML = '<div class="text-center py-12 text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-800 border dark:border-gray-700/50 rounded-xl"><div class="text-4xl mb-3">📝</div><p>' + MSG.noBoards + '</p></div>';
+        return;
+      }
+      container.innerHTML = data.whiteboards.map(w => `
+        <div class="bg-white dark:bg-gray-800 border dark:border-gray-700/50 rounded-xl p-4 flex items-center justify-between hover:shadow-sm transition">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-medium text-gray-900 dark:text-gray-100">${esc(w.name)}</span>
+              <span class="text-xs px-2 py-0.5 rounded-full ${w.isActive ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'}">${w.isActive ? MSG.active : MSG.closed}</span>
+              <span class="text-xs px-2 py-0.5 rounded-full ${w.isOwner ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'}">${w.isOwner ? MSG.owner : MSG.member}</span>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              ${w.isOwner && w.code ? MSG.shareCode + ': <code class="font-mono font-bold">' + esc(w.code) + '</code> · ' : ''}
+              ${MSG.members}: ${w.memberCount} · ${new Date(w.createdAt).toLocaleDateString()}
+            </p>
+          </div>
+          <div class="flex gap-2 shrink-0 ml-3">
+            ${w.isOwner && w.code ? `<button onclick="copyToClipboard('${esc(w.code)}')" class="text-blue-600 dark:text-blue-400 text-sm hover:underline">${'<%= t("common.copy").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>'}</button>` : ''}
+            ${w.isActive ? `<a href="/whiteboards/${w.id}" class="bg-blue-600 dark:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-blue-700 dark:hover:bg-blue-600 transition">${MSG.open}</a>` : ''}
+            ${w.isOwner && w.isActive ? `<button onclick="closeBoard('${w.id}')" class="text-red-600 dark:text-red-400 text-sm hover:underline">${MSG.close}</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  async function closeBoard(id) {
+    if (!confirm(MSG.closeConfirm)) return;
+    try {
+      const res = await fetch('/api/whiteboards/' + id + '/close', { method: 'POST' });
+      const data = await res.json();
+      if (data.success) loadBoards();
+      else showError(data.error);
+    } catch (e) { showError(e.message); }
+  }
+
+  function openCreateModal() {
+    document.getElementById('create-modal').classList.remove('hidden');
+    document.getElementById('create-modal').classList.add('flex');
+    setTimeout(() => document.getElementById('wb-name').focus(), 50);
+  }
+  function closeCreateModal() {
+    document.getElementById('create-modal').classList.add('hidden');
+    document.getElementById('create-modal').classList.remove('flex');
+  }
+
+  function arrayBufferToBase64(buf) {
+    const bytes = new Uint8Array(buf);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
+
+  async function importPublicKey(pem, algorithm) {
+    const pemHeader = '-----BEGIN PUBLIC KEY-----';
+    const pemFooter = '-----END PUBLIC KEY-----';
+    const cleaned = pem.trim();
+    const startIdx = cleaned.indexOf(pemHeader);
+    const endIdx = cleaned.indexOf(pemFooter);
+    const pemContents = cleaned.substring(startIdx + pemHeader.length, endIdx)
+      .replace(/\r?\n/g, '').replace(/\r/g, '').trim();
+    const binaryDer = Uint8Array.from(atob(pemContents), c => c.charCodeAt(0));
+    const isRsa = algorithm === 'rsa-4096' || algorithm === 'ecc-x25519';
+    return await crypto.subtle.importKey(
+      'spki', binaryDer,
+      isRsa ? { name: 'RSA-OAEP', hash: 'SHA-256' } : { name: 'ECDH', namedCurve: 'P-256' },
+      false, ['encrypt']
+    );
+  }
+
+  async function doCreate() {
+    const name = document.getElementById('wb-name').value.trim();
+    const email = document.getElementById('wb-email').value.trim();
+    if (!name || !email) return;
+
+    const btn = document.getElementById('create-btn');
+    try {
+      btn.disabled = true;
+
+      // Step 1: 自己的公钥（必须已登记）
+      const myKeyRes = await fetch('/api/keys/mine');
+      if (!myKeyRes.ok) { location.href = '/keys/generate'; return; }
+      const myKey = await myKeyRes.json();
+
+      // Step 2: 收件人公钥
+      const recipRes = await fetch('/api/keys/by-email/' + encodeURIComponent(email));
+      const recip = await recipRes.json();
+      if (!recipRes.ok) { showError(recip.error || 'Error'); return; }
+      if (!recip.found) { showError(MSG.recipientNoKey); return; }
+
+      // Step 3: 浏览器本地生成 DEK 并分别用双方公钥加密
+      const dek = await crypto.subtle.generateKey(
+        { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+      const dekRaw = await crypto.subtle.exportKey('raw', dek);
+
+      const myPub = await importPublicKey(myKey.publicKey, myKey.algorithm);
+      const encryptedDek = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, myPub, dekRaw);
+
+      const recipPub = await importPublicKey(recip.publicKey, recip.algorithm);
+      const memberEncryptedDek = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, recipPub, dekRaw);
+
+      // Step 4: 创建白板
+      const res = await fetch('/api/whiteboards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name, targetEmail: email,
+          encryptedDek: arrayBufferToBase64(encryptedDek),
+          memberEncryptedDek: arrayBufferToBase64(memberEncryptedDek),
+        }),
+      });
+      const resp = await res.json();
+      if (!resp.success) { showError(resp.error); return; }
+
+      closeCreateModal();
+      document.getElementById('result-code').textContent = resp.code;
+      document.getElementById('result-open').href = '/whiteboards/' + resp.id;
+      document.getElementById('result-modal').classList.remove('hidden');
+      document.getElementById('result-modal').classList.add('flex');
+      loadBoards();
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  loadBoards();
+</script>
+
+<%- include('partials/footer') %>

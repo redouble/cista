@@ -1,0 +1,214 @@
+<%- include('partials/header') %>
+
+<div class="max-w-5xl mx-auto px-4 py-6 flex flex-col" style="height: calc(100vh - 8rem);">
+  <!-- Toolbar -->
+  <div class="bg-white dark:bg-gray-800 border dark:border-gray-700/50 rounded-t-xl px-4 py-3 flex items-center justify-between flex-wrap gap-2">
+    <div class="flex items-center gap-3 min-w-0">
+      <a href="/whiteboards" class="text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 text-sm">←</a>
+      <h1 class="font-bold text-gray-900 dark:text-gray-100 truncate"><%= whiteboard.name %></h1>
+      <% if (whiteboard.owner_id === user.id) { %>
+      <code class="font-mono text-sm bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded text-gray-700 dark:text-gray-300 cursor-pointer" onclick="copyToClipboard('<%= whiteboard.code %>')" title="<%= t('whiteboard.copy_code') %>"><%= whiteboard.code %></code>
+      <% } %>
+    </div>
+    <div class="flex items-center gap-3">
+      <span id="members-badge" class="text-xs text-gray-500 dark:text-gray-400"></span>
+      <span class="flex items-center gap-1.5 text-xs">
+        <span id="conn-dot" class="w-2 h-2 rounded-full bg-yellow-400"></span>
+        <span id="conn-text" class="text-gray-500 dark:text-gray-400"><%= t('whiteboard.connecting') %></span>
+      </span>
+    </div>
+  </div>
+
+  <!-- Closed banner -->
+  <div id="closed-banner" class="hidden bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800/40 text-red-700 dark:text-red-400 text-sm px-4 py-2">
+    <%= t('whiteboard.closed_by_owner') %>
+  </div>
+
+  <!-- Editor -->
+  <div id="editor" class="flex-1 bg-white dark:bg-gray-800 border border-t-0 dark:border-gray-700/50 rounded-b-xl overflow-hidden"></div>
+  <p class="text-xs text-gray-400 dark:text-gray-500 mt-2"><%= t('whiteboard.markdown_hint') %> · <%= t('app.feature_e2ee_title') %></p>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "yjs": "https://esm.sh/yjs@13.6.18",
+    "codemirror": "https://esm.sh/codemirror@6.0.1?deps=@codemirror/state@6.4.1,@codemirror/view@6.28.0,@codemirror/language@6.10.2,@codemirror/commands@6.6.0,@codemirror/search@6.5.6,@codemirror/autocomplete@6.16.0,@codemirror/lint@6.8.0",
+    "@codemirror/lang-markdown": "https://esm.sh/@codemirror/lang-markdown@6.2.5?deps=@codemirror/language@6.10.2,@codemirror/state@6.4.1,@codemirror/view@6.28.0",
+    "@codemirror/theme-one-dark": "https://esm.sh/@codemirror/theme-one-dark@6.1.2",
+    "@codemirror/state": "https://esm.sh/@codemirror/state@6.4.1",
+    "@codemirror/view": "https://esm.sh/@codemirror/view@6.28.0?deps=@codemirror/state@6.4.1",
+    "y-codemirror.next": "https://esm.sh/y-codemirror.next@0.3.5?deps=yjs@13.6.18,@codemirror/state@6.4.1,@codemirror/view@6.28.0,@codemirror/language@6.10.2"
+  }
+}
+</script>
+
+<script type="module">
+  import * as Y from 'yjs';
+  import { EditorView, basicSetup } from 'codemirror';
+  import { markdown } from '@codemirror/lang-markdown';
+  import { oneDark } from '@codemirror/theme-one-dark';
+  import { yCollab } from 'y-codemirror.next';
+  import { EditorState, Compartment } from '@codemirror/state';
+
+  const WB_ID = '<%= whiteboard.id %>';
+  const MSG = {
+    decryptPrompt: '<%= t("whiteboard.decrypt_prompt").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    connected: '<%= t("whiteboard.connected").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    connecting: '<%= t("whiteboard.connecting").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    reconnecting: '<%= t("whiteboard.reconnecting").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    members: '<%= t("whiteboard.members").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+  };
+
+  // ── base64 / 加密工具 ──────────────────────────────────────────
+  function base64ToArrayBuffer(b64) {
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes.buffer;
+  }
+  function arrayBufferToBase64(buf) {
+    const bytes = new Uint8Array(buf);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
+  // AES-GCM 加密：base64(iv[12] + ct)
+  async function encryptPayload(dek, data) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, dek, data);
+    const merged = new Uint8Array(12 + ct.byteLength);
+    merged.set(iv, 0);
+    merged.set(new Uint8Array(ct), 12);
+    return arrayBufferToBase64(merged.buffer);
+  }
+  async function decryptPayload(dek, b64) {
+    const merged = new Uint8Array(base64ToArrayBuffer(b64));
+    const iv = merged.slice(0, 12);
+    const ct = merged.slice(12);
+    return await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, dek, ct);
+  }
+
+  function setConn(state) {
+    const dot = document.getElementById('conn-dot');
+    const text = document.getElementById('conn-text');
+    if (state === 'on') { dot.className = 'w-2 h-2 rounded-full bg-green-500'; text.textContent = MSG.connected; }
+    else if (state === 'off') { dot.className = 'w-2 h-2 rounded-full bg-yellow-400 animate-pulse'; text.textContent = MSG.reconnecting; }
+    else { dot.className = 'w-2 h-2 rounded-full bg-yellow-400'; text.textContent = MSG.connecting; }
+  }
+
+  try {
+    // ── Step 1: 取白板信息 + 用私钥解密 DEK（浏览器本地） ─────────
+    const wbRes = await fetch('/api/whiteboards/' + WB_ID);
+    const wbData = await wbRes.json();
+    if (!wbData.whiteboard) throw new Error('Whiteboard not found');
+    const memberNames = (wbData.whiteboard.members || []).map(m => m.displayName);
+    document.getElementById('members-badge').textContent = MSG.members + ': ' + memberNames.join(', ');
+
+    const privateKey = await CistaKeystore.getPrivateKey(MSG.decryptPrompt);
+    if (!privateKey) throw new Error('No private key');
+    const dekRaw = await crypto.subtle.decrypt(
+      { name: 'RSA-OAEP' }, privateKey, base64ToArrayBuffer(wbData.whiteboard.encryptedDek));
+    const dek = await crypto.subtle.importKey('raw', dekRaw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+
+    // ── Step 2: Yjs 文档 + 重放历史加密更新 ──────────────────────
+    const ydoc = new Y.Doc();
+    const ytext = ydoc.getText('content');
+
+    const stateRes = await fetch('/api/whiteboards/' + WB_ID + '/state');
+    const stateData = await stateRes.json();
+    for (const u of (stateData.updates || [])) {
+      try {
+        const plain = await decryptPayload(dek, u.ct);
+        Y.applyUpdate(ydoc, new Uint8Array(plain), 'remote');
+      } catch (e) { console.warn('Skip undecryptable update', e); }
+    }
+
+    // ── Step 3: CodeMirror 6 编辑器（Markdown 高亮 + 暗色主题） ──
+    const isDark = () => document.documentElement.classList.contains('dark');
+    const themeCompartment = new Compartment();
+    const extensions = [
+      basicSetup,
+      markdown(),
+      yCollab(ytext, null),
+      EditorView.lineWrapping,
+      themeCompartment.of(isDark() ? oneDark : []),
+    ];
+    const view = new EditorView({
+      state: EditorState.create({ doc: '', extensions }),
+      parent: document.getElementById('editor'),
+    });
+    // 主题切换时通过 Compartment 重配主题，避免整页刷新
+    new MutationObserver(() => {
+      view.dispatch({ effects: themeCompartment.reconfigure(isDark() ? oneDark : []) });
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+    // ── Step 4: WebSocket 实时同步 ──────────────────────────────
+    let ws = null;
+    let closed = false;
+    let retryDelay = 1000;
+
+    ydoc.on('update', async (update, origin) => {
+      if (origin === 'remote' || closed || !ws || ws.readyState !== WebSocket.OPEN) return;
+      try {
+        const ct = await encryptPayload(dek, update);
+        ws.send(JSON.stringify({ t: 'update', ct }));
+      } catch (e) { console.error('encrypt/send failed', e); }
+    });
+
+    function connect() {
+      if (closed) return;
+      setConn('off');
+      const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+      ws = new WebSocket(proto + location.host + '/ws/whiteboards/' + WB_ID);
+
+      ws.onopen = async () => {
+        retryDelay = 1000;
+        setConn('on');
+        // 重连后重新拉取 state 对齐（Yjs 幂等合并）
+        try {
+          const r = await fetch('/api/whiteboards/' + WB_ID + '/state');
+          const d = await r.json();
+          for (const u of (d.updates || [])) {
+            try {
+              const plain = await decryptPayload(dek, u.ct);
+              Y.applyUpdate(ydoc, new Uint8Array(plain), 'remote');
+            } catch (e) { /* skip */ }
+          }
+        } catch (e) { console.warn('state resync failed', e); }
+      };
+
+      ws.onmessage = async (evt) => {
+        let msg;
+        try { msg = JSON.parse(evt.data); } catch { return; }
+        if (msg.t === 'update' && msg.ct) {
+          try {
+            const plain = await decryptPayload(dek, msg.ct);
+            Y.applyUpdate(ydoc, new Uint8Array(plain), 'remote');
+          } catch (e) { console.warn('decrypt remote update failed', e); }
+        } else if (msg.t === 'closed') {
+          closed = true;
+          document.getElementById('closed-banner').classList.remove('hidden');
+          view.dispatch({ effects: EditorView.editable.of(false) });
+          setConn('off');
+          document.getElementById('conn-text').textContent = '<%= t("whiteboard.closed").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>';
+        }
+      };
+
+      ws.onclose = () => {
+        if (closed) return;
+        setConn('off');
+        setTimeout(connect, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 15000);
+      };
+      ws.onerror = () => { try { ws.close(); } catch {} };
+    }
+    connect();
+  } catch (err) {
+    console.error(err);
+    document.getElementById('editor').innerHTML =
+      '<div class="p-8 text-center text-red-600 dark:text-red-400">' + err.message + '</div>';
+  }
+</script>
+
+<%- include('partials/footer') %>
