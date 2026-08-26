@@ -653,6 +653,46 @@ describe("页面渲染与 i18n", () => {
 		expect(res.text).toContain("importmap");
 	});
 
+	it("编辑器页含 Markdown 工具栏（B/I/U/标题/列表/表格/emoji）", async () => {
+		const create = await request(app)
+			.post("/api/whiteboards")
+			.set("Cookie", cookiesA)
+			.send({
+				name: "工具栏测试",
+				targetEmail: "wbb@test.com",
+				encryptedDek: "AA==",
+				memberEncryptedDek: "AA==",
+			});
+		const res = await request(app)
+			.get(`/whiteboards/${create.body.id}`)
+			.set("Cookie", cookiesB);
+		expect(res.status).toBe(200);
+		// 工具栏容器与全部格式按钮
+		expect(res.text).toContain('id="md-toolbar"');
+		expect(res.text).toContain('data-md="bold"');
+		expect(res.text).toContain('data-md="italic"');
+		expect(res.text).toContain('data-md="underline"');
+		expect(res.text).toContain('data-md="strike"');
+		expect(res.text).toContain('data-md="code"');
+		expect(res.text).toContain('data-md="link"');
+		expect(res.text).toContain('data-md="h1"');
+		expect(res.text).toContain('data-md="quote"');
+		expect(res.text).toContain('data-md="ul"');
+		expect(res.text).toContain('data-md="ol"');
+		expect(res.text).toContain('data-md="task"');
+		expect(res.text).toContain('data-md="table"');
+		expect(res.text).toContain('data-md="hr"');
+		expect(res.text).toContain('data-md="emoji"');
+		// emoji 面板与 i18n 提示
+		expect(res.text).toContain('id="emoji-panel"');
+		expect(res.text).toContain('id="emoji-grid"');
+		expect(res.text).toContain("粗体");
+		expect(res.text).toContain("表情符号");
+		// 表格模板与事件绑定逻辑
+		expect(res.text).toContain("TABLE_TPL");
+		expect(res.text).toContain("wrapSelection");
+	});
+
 	it("非成员访问编辑器页重定向到列表", async () => {
 		const create = await request(app)
 			.post("/api/whiteboards")

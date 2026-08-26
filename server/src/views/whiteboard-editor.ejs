@@ -1,6 +1,6 @@
 <%- include('partials/header') %>
 
-<div class="max-w-5xl mx-auto px-4 py-6 flex flex-col" style="height: calc(100vh - 8rem);">
+<div class="max-w-5xl mx-auto px-4 py-6 flex flex-col relative" style="height: calc(100vh - 8rem);">
   <!-- Toolbar -->
   <div class="bg-white dark:bg-gray-800 border dark:border-gray-700/50 rounded-t-xl px-4 py-3 flex items-center justify-between flex-wrap gap-2">
     <div class="flex items-center gap-3 min-w-0">
@@ -24,10 +24,51 @@
     <%= t('whiteboard.closed_by_owner') %>
   </div>
 
+  <!-- Markdown toolbar -->
+  <div id="md-toolbar" class="bg-white dark:bg-gray-800 border-x border-b-0 dark:border-gray-700/50 px-3 py-1.5 flex items-center gap-0.5 flex-wrap select-none">
+    <button type="button" data-md="bold" title="<%= t('whiteboard.tb_bold') %>" class="tb-btn font-bold">B</button>
+    <button type="button" data-md="italic" title="<%= t('whiteboard.tb_italic') %>" class="tb-btn italic">I</button>
+    <button type="button" data-md="underline" title="<%= t('whiteboard.tb_underline') %>" class="tb-btn underline">U</button>
+    <button type="button" data-md="strike" title="<%= t('whiteboard.tb_strike') %>" class="tb-btn line-through">S</button>
+    <span class="tb-sep"></span>
+    <button type="button" data-md="code" title="<%= t('whiteboard.tb_code') %>" class="tb-btn font-mono text-xs">&lt;/&gt;</button>
+    <button type="button" data-md="link" title="<%= t('whiteboard.tb_link') %>" class="tb-btn text-xs">🔗</button>
+    <span class="tb-sep"></span>
+    <button type="button" data-md="h1" title="<%= t('whiteboard.tb_h1') %>" class="tb-btn text-xs font-semibold">H1</button>
+    <button type="button" data-md="h2" title="<%= t('whiteboard.tb_h2') %>" class="tb-btn text-xs font-semibold">H2</button>
+    <button type="button" data-md="h3" title="<%= t('whiteboard.tb_h3') %>" class="tb-btn text-xs font-semibold">H3</button>
+    <span class="tb-sep"></span>
+    <button type="button" data-md="quote" title="<%= t('whiteboard.tb_quote') %>" class="tb-btn">❝</button>
+    <button type="button" data-md="ul" title="<%= t('whiteboard.tb_bullet') %>" class="tb-btn">•</button>
+    <button type="button" data-md="ol" title="<%= t('whiteboard.tb_ordered') %>" class="tb-btn text-xs">1.</button>
+    <button type="button" data-md="task" title="<%= t('whiteboard.tb_task') %>" class="tb-btn text-xs">☑</button>
+    <span class="tb-sep"></span>
+    <button type="button" data-md="table" title="<%= t('whiteboard.tb_table') %>" class="tb-btn">⊞</button>
+    <button type="button" data-md="hr" title="<%= t('whiteboard.tb_hr') %>" class="tb-btn">―</button>
+    <button type="button" data-md="emoji" title="<%= t('whiteboard.tb_emoji') %>" class="tb-btn">😊</button>
+  </div>
+
+  <!-- Emoji panel -->
+  <div id="emoji-panel" class="hidden absolute z-20 bg-white dark:bg-gray-800 border dark:border-gray-700/50 rounded-xl shadow-lg p-3 max-w-md">
+    <div id="emoji-grid" class="grid grid-cols-10 gap-1 text-xl"></div>
+  </div>
+
   <!-- Editor -->
   <div id="editor" class="flex-1 bg-white dark:bg-gray-800 border border-t-0 dark:border-gray-700/50 rounded-b-xl overflow-hidden"></div>
   <p class="text-xs text-gray-400 dark:text-gray-500 mt-2"><%= t('whiteboard.markdown_hint') %> · <%= t('app.feature_e2ee_title') %></p>
 </div>
+
+<style>
+  .tb-btn { width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 0.375rem; color: rgb(55 65 81); cursor: pointer; }
+  .tb-btn:hover { background-color: rgb(243 244 246); }
+  .dark .tb-btn { color: rgb(209 213 219); }
+  .dark .tb-btn:hover { background-color: rgb(55 65 81); }
+  .tb-sep { width: 1px; height: 1.25rem; background-color: rgb(229 231 235); margin: 0 0.375rem; }
+  .dark .tb-sep { background-color: rgb(55 65 81); }
+  .emoji-cell { width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 0.375rem; cursor: pointer; }
+  .emoji-cell:hover { background-color: rgb(243 244 246); }
+  .dark .emoji-cell:hover { background-color: rgb(55 65 81); }
+</style>
 
 <script type="importmap">
 {
@@ -142,6 +183,142 @@
     new MutationObserver(() => {
       view.dispatch({ effects: themeCompartment.reconfigure(isDark() ? oneDark : []) });
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+    // ── Markdown 工具栏 ─────────────────────────────────────────
+    /** 行内包裹（toggle）：选区已包裹时移除标记，否则添加 */
+    function wrapSelection(before, after) {
+      after = after === undefined ? before : after;
+      const { state } = view;
+      const sel = state.selection.main;
+      const selected = state.sliceDoc(sel.from, sel.to);
+      if (selected.length >= before.length + after.length &&
+          selected.startsWith(before) && selected.endsWith(after)) {
+        view.dispatch({
+          changes: { from: sel.from, to: sel.to, insert: selected.slice(before.length, selected.length - after.length) },
+          selection: { anchor: sel.from, head: sel.to - before.length - after.length },
+        });
+      } else if (sel.empty) {
+        view.dispatch({
+          changes: { from: sel.from, insert: before + after },
+          selection: { anchor: sel.from + before.length },
+        });
+      } else {
+        view.dispatch({
+          changes: [{ from: sel.from, insert: before }, { from: sel.to, insert: after }],
+          selection: { anchor: sel.from + before.length, head: sel.to + before.length },
+        });
+      }
+      view.focus();
+    }
+
+    /** 行首前缀（toggle）：先清除同类前缀再加新的（标题/引用/列表互斥） */
+    function toggleLinePrefix(prefix, stripRe) {
+      const { state } = view;
+      const sel = state.selection.main;
+      const first = state.doc.lineAt(sel.from);
+      const last = state.doc.lineAt(sel.to);
+      const changes = [];
+      for (let ln = first.number; ln <= last.number; ln++) {
+        const line = state.doc.line(ln);
+        const m = stripRe ? line.text.match(stripRe) : null;
+        if (m && prefix !== '' && m[0] === prefix) continue; // 已是该前缀 → 保持
+        if (m) changes.push({ from: line.from, to: line.from + m[0].length, insert: '' });
+        if (prefix !== '') {
+          const base = m ? line.from : line.from;
+          changes.push({ from: base, insert: prefix });
+        }
+      }
+      if (changes.length) view.dispatch({ changes });
+      view.focus();
+    }
+
+    /** 光标处插入块级内容（表格 / 分割线等） */
+    function insertBlock(text) {
+      const sel = view.state.selection.main;
+      const line = view.state.doc.lineAt(sel.from);
+      const pre = line.text.trim() === '' ? '' : '\n\n';
+      view.dispatch({
+        changes: { from: line.to, insert: pre + text },
+        selection: { anchor: line.to + pre.length + text.length },
+      });
+      view.focus();
+    }
+
+    const TABLE_TPL = '| A | B | C |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |';
+
+    function insertLink() {
+      const sel = view.state.selection.main;
+      const selected = view.state.sliceDoc(sel.from, sel.to);
+      const label = selected || 'link';
+      view.dispatch({
+        changes: { from: sel.from, to: sel.to, insert: '[' + label + '](url)' },
+        selection: { anchor: sel.from + label.length + 3, head: sel.from + label.length + 6 },
+      });
+      view.focus();
+    }
+
+    // ── emoji 面板 ──────────────────────────────────────────────
+    const EMOJIS = ('😀 😁 😂 🤣 😊 😍 🤔 😎 🥳 😭 😡 👍 👎 👏 🙏 💪 🔥 ✨ 🎉 ❤️ 💡 ⚠️ ✅ ❌ 📌 📎 📝 📌 ' +
+      '🚀 ⭐ 🌟 💰 📈 📉 📊 📅 ⏰ 🔒 🔑 🛠️ 📦 📁 📄 🗑️ 💬 👀 🤝 🎯 ⚡ 🌈 🍀 ☕ 🎁 🔔').split(' ');
+    const emojiPanel = document.getElementById('emoji-panel');
+    const emojiGrid = document.getElementById('emoji-grid');
+    for (const e of EMOJIS) {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'emoji-cell';
+      cell.textContent = e;
+      cell.addEventListener('click', () => {
+        const sel = view.state.selection.main;
+        view.dispatch({ changes: { from: sel.from, to: sel.to, insert: e }, selection: { anchor: sel.from + e.length + 1 } });
+        emojiPanel.classList.add('hidden');
+        view.focus();
+      });
+      emojiGrid.appendChild(cell);
+    }
+    function toggleEmojiPanel() {
+      if (emojiPanel.classList.contains('hidden')) {
+        const btn = document.querySelector('[data-md="emoji"]');
+        const r = btn.getBoundingClientRect();
+        const host = document.querySelector('.max-w-5xl').getBoundingClientRect();
+        emojiPanel.style.left = (r.left - host.left) + 'px';
+        emojiPanel.style.top = (r.bottom - host.top + 6) + 'px';
+        emojiPanel.classList.remove('hidden');
+      } else {
+        emojiPanel.classList.add('hidden');
+      }
+    }
+    document.addEventListener('click', (e) => {
+      if (!emojiPanel.contains(e.target) && !e.target.closest('[data-md="emoji"]')) {
+        emojiPanel.classList.add('hidden');
+      }
+    });
+
+    // ── 工具栏事件绑定 ─────────────────────────────────────────
+    const HEAD_RE = /^#{1,6} /;
+    const LIST_RE = /^(?:[-*+] |\d+\. |- \[ \] )/;
+    document.getElementById('md-toolbar').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-md]');
+      if (!btn) return;
+      const act = btn.dataset.md;
+      switch (act) {
+        case 'bold': wrapSelection('**'); break;
+        case 'italic': wrapSelection('*'); break;
+        case 'underline': wrapSelection('<u>', '</u>'); break;
+        case 'strike': wrapSelection('~~'); break;
+        case 'code': wrapSelection('`'); break;
+        case 'link': insertLink(); break;
+        case 'h1': toggleLinePrefix('# ', HEAD_RE); break;
+        case 'h2': toggleLinePrefix('## ', HEAD_RE); break;
+        case 'h3': toggleLinePrefix('### ', HEAD_RE); break;
+        case 'quote': toggleLinePrefix('> ', /^(?:#{1,6} |> )/); break;
+        case 'ul': toggleLinePrefix('- ', LIST_RE); break;
+        case 'ol': toggleLinePrefix('1. ', LIST_RE); break;
+        case 'task': toggleLinePrefix('- [ ] ', LIST_RE); break;
+        case 'table': insertBlock(TABLE_TPL); break;
+        case 'hr': insertBlock('---'); break;
+        case 'emoji': toggleEmojiPanel(); break;
+      }
+    });
 
     // ── Step 4: WebSocket 实时同步 ──────────────────────────────
     let ws = null;

@@ -195,6 +195,8 @@ pm run build 增加 scripts/copy-assets.mjs 复制 EJS 视图到 dist/views；se
 
 | T-322 | 白板删除：DELETE /api/whiteboards/:id，仅所有者且仅已关闭状态可删除（活跃白板需先关闭）；外键 ON DELETE CASCADE 级联清空成员与密文更新记录；列表页已关闭白板显示删除按钮（二次确认）；附带修复 SQLite 驱动 bug：sql.js export() 会重置 PRAGMA foreign_keys 导致外键约束（含级联删除）在写后失效，修复为 persist 后重新开启 | P1 | T-320 | M | ✅已完成（2026-08-25，新增 5 用例，全套 221 通过）|
 
+| T-323 | 白板 Markdown 工具栏：编辑器上方增加格式工具条 — 粗体/斜体/下划线（<u>）/删除线/行内代码/链接、H1-H3 标题/引用/无序/有序/任务列表（行首前缀 toggle，同类互斥替换）、表格模板/分割线（块插入）、emoji 面板（60+ 常用表情点击插入）；全部通过 CodeMirror view.dispatch 操作选区实现，兼容 Yjs CRDT 协同；i18n 中英 16 词条 | P2 | T-320 | M | ✅已完成（2026-08-26，新增 1 用例，全套 222 通过）|
+
 ### M4 增长（提升付费转化）
 
 | 编号 | 任务 | 优先级 | 依赖 | 工作量 |
