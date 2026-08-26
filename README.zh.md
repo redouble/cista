@@ -284,6 +284,36 @@ server {
 
 > **零知识说明：** 服务器永远不持有解密密钥，因此带宽 + 存储是主要运营成本 — 开放给用户前请先通过 `DEFAULT_STORAGE_PER_USER` 与 `MAX_FILE_SIZE` 配置好配额。
 
+#### 6. 一键部署脚本（增量更新）
+
+首次部署完成后，后续版本更新使用 `.deploy/deploy.sh` 一键完成（含发布前质量门禁与线上验证）：
+
+```bash
+# 完整部署：本地 tsc + 测试 → rsync 同步代码 → 远程构建 + pm2 重启 → 视图抽查 → HTTPS 验证
+bash .deploy/deploy.sh
+
+# 新增了 npm 依赖时：强制在服务器执行 npm install
+bash .deploy/deploy.sh --install
+
+# 服务器代码已同步，仅重新构建并重启（跳过 rsync）
+bash .deploy/deploy.sh --no-sync
+
+# 只验证生产环境健康度，不部署（登录页 200 / WebSocket 握手 101 / 兑换 API 200）
+bash .deploy/deploy.sh --verify
+```
+
+脚本流程（任一步失败立即中止）：
+
+| 步骤 | 内容 |
+| --- | --- |
+| 0 | 本地 `tsc --noEmit` + 全量测试（测试不通过不会上线） |
+| 1 | rsync 同步 `server/` → 服务器（排除 node_modules / dist / data / .env / *.db） |
+| 2 | 远程 `npm run build`（package*.json 有变化时自动 npm install）+ `pm2 restart` |
+| 3 | 服务器 dist 视图完整性抽查 |
+| 4 | HTTPS 端到端验证：登录页 200 / WS 握手 101 / resolve API 200 |
+
+> **前置条件：** `.deploy/` 目录内需有 `askpass.sh`（SSH 密码，经 SSH_ASKPASS 机制提供）与 `remote.sh`（远程执行器）；脚本顶部的服务器地址 / SSH 端口 / 域名按实际环境修改。
+
 ### 运行测试
 
 ```bash

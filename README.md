@@ -289,6 +289,36 @@ Then obtain TLS with `certbot --nginx -d cista.example.com`.
 
 > **Note on zero-knowledge:** the server never holds decryption keys, so storage costs (bandwidth + space) are the main operating cost — configure quotas via `DEFAULT_STORAGE_PER_USER` and `MAX_FILE_SIZE` before opening up to users.
 
+#### 6. One-command deploy script (incremental updates)
+
+After the initial deployment, use `.deploy/deploy.sh` to ship subsequent releases (includes pre-release quality gate and live verification):
+
+```bash
+# Full deploy: local tsc + tests -> rsync code -> remote build + pm2 restart -> view check -> HTTPS verify
+bash .deploy/deploy.sh
+
+# Force npm install on the server (use when new npm dependencies were added)
+bash .deploy/deploy.sh --install
+
+# Code already synced — rebuild and restart only (skip rsync)
+bash .deploy/deploy.sh --no-sync
+
+# Verify production health only, no deploy (login 200 / WebSocket 101 / redeem API 200)
+bash .deploy/deploy.sh --verify
+```
+
+Script pipeline (aborts immediately on any failure):
+
+| Step | Action |
+| --- | --- |
+| 0 | Local `tsc --noEmit` + full test suite (nothing ships if tests fail) |
+| 1 | rsync `server/` -> remote (excludes node_modules / dist / data / .env / *.db) |
+| 2 | Remote `npm run build` (auto npm install when package*.json changed) + `pm2 restart` |
+| 3 | dist view integrity spot-check on the server |
+| 4 | End-to-end HTTPS verification: login 200 / WS handshake 101 / resolve API 200 |
+
+> **Prerequisites:** the `.deploy/` directory must contain `askpass.sh` (SSH password via the SSH_ASKPASS mechanism) and `remote.sh` (remote executor); adjust the server address / SSH port / domain at the top of the script for your environment.
+
 ### Running Tests
 
 ```bash
