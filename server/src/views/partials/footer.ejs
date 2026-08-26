@@ -79,12 +79,17 @@
         .then(() => { window.location.href = '/'; });
     }
 
-    function copyToClipboard(text) {
+    function copyToClipboard(text, msg) {
       navigator.clipboard.writeText(text).then(() => {
-        const btn = event.target;
-        const orig = btn.textContent;
-        btn.textContent = 'Copied!';
-        setTimeout(() => { btn.textContent = orig; }, 2000);
+        // toast 提示（可由调用方传入专用文案，如分享码）
+        showSuccess(msg || '<%= t('common.copy_success').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>');
+        // 按钮文字临时变化（仅 BUTTON；code 等元素不替换）
+        const btn = window.event && window.event.target;
+        if (btn && btn.tagName === 'BUTTON') {
+          const orig = btn.textContent;
+          btn.textContent = '<%= t('common.copied').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>';
+          setTimeout(() => { btn.textContent = orig; }, 2000);
+        }
       });
     }
 

@@ -46,7 +46,7 @@
     <p class="text-sm text-gray-500 dark:text-gray-400 mt-2"><%= t('whiteboard.share_code') %></p>
     <code id="result-code" class="text-3xl font-mono font-bold block my-3 text-gray-900 dark:text-gray-100"></code>
     <div class="flex gap-3 mt-4">
-      <button onclick="copyToClipboard(document.getElementById('result-code').textContent)" class="flex-1 px-4 py-2 border dark:border-gray-700/50 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-800"><%= t('whiteboard.copy_code') %></button>
+      <button onclick="copyToClipboard(document.getElementById('result-code').textContent, '<%= t('share.code_copied') %>')" class="flex-1 px-4 py-2 border dark:border-gray-700/50 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-800"><%= t('whiteboard.copy_code') %></button>
       <a id="result-open" href="#" class="flex-1 bg-blue-600 dark:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 dark:hover:bg-blue-600 transition"><%= t('whiteboard.open') %></a>
     </div>
   </div>
@@ -96,7 +96,7 @@
             </p>
           </div>
           <div class="flex gap-2 shrink-0 ml-3">
-            ${w.isOwner && w.code ? `<button onclick="copyToClipboard('${esc(w.code)}')" class="text-blue-600 dark:text-blue-400 text-sm hover:underline">${'<%= t("common.copy").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>'}</button>` : ''}
+            ${w.isOwner && w.code ? `<button onclick="copyToClipboard('${esc(w.code)}', '${'<%= t('share.code_copied') %>'}')" class="text-blue-600 dark:text-blue-400 text-sm hover:underline">${'<%= t("common.copy").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>'}</button>` : ''}
             ${w.isActive ? `<a href="/whiteboards/${w.id}" class="bg-blue-600 dark:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-blue-700 dark:hover:bg-blue-600 transition">${MSG.open}</a>` : ''}
             ${w.isOwner && w.isActive ? `<button onclick="closeBoard('${w.id}')" class="text-red-600 dark:text-red-400 text-sm hover:underline">${MSG.close}</button>` : ''}
             ${w.isOwner && !w.isActive ? `<button onclick="deleteBoard('${w.id}')" class="text-red-600 dark:text-red-400 text-sm hover:underline ml-2">${MSG.del}</button>` : ''}

@@ -7,7 +7,7 @@
       <a href="/whiteboards" class="text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 text-sm">←</a>
       <h1 class="font-bold text-gray-900 dark:text-gray-100 truncate"><%= whiteboard.name %></h1>
       <% if (whiteboard.owner_id === user.id) { %>
-      <code class="font-mono text-sm bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded text-gray-700 dark:text-gray-300 cursor-pointer" onclick="copyToClipboard('<%= whiteboard.code %>')" title="<%= t('whiteboard.copy_code') %>"><%= whiteboard.code %></code>
+      <code class="font-mono text-sm bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded text-gray-700 dark:text-gray-300 cursor-pointer" onclick="copyToClipboard('<%= whiteboard.code %>', '<%= t('share.code_copied') %>')" title="<%= t('whiteboard.copy_code') %>"><%= whiteboard.code %></code>
       <% } %>
     </div>
     <div class="flex items-center gap-3">

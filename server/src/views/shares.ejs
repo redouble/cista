@@ -37,7 +37,7 @@
             </p>
           </div>
           <div class="flex gap-2">
-            <button onclick="copyToClipboard('${c.code}')" class="text-blue-600 dark:text-blue-400 text-sm hover:underline"><%= t('common.copy') %></button>
+            <button onclick="copyToClipboard('${c.code}', '${'<%= t('share.code_copied') %>'}')" class="text-blue-600 dark:text-blue-400 text-sm hover:underline"><%= t('common.copy') %></button>
             ${c.isActive ? `<button onclick="revokeShare('${c.id}')" class="text-red-600 dark:text-red-400 text-sm hover:underline"><%= t("share.revoke") %></button>` : '<span class="text-gray-400 dark:text-gray-500 text-sm"><%= t('share.revoked') %></span>'}
           </div>
         </div>

@@ -473,7 +473,7 @@ npm run dev
 
 ### Test Coverage
 
-- **222 tests** (SQLite) / **222 tests** (PostgreSQL 16) — dual-run on both databases
+- **223 tests** (SQLite) / **223 tests** (PostgreSQL 16) — dual-run on both databases
 - Database operations + 64 API integration tests covering all endpoints
 - 8 storage contract tests (LocalStorage) + 14 with S3 (local MinIO)
 - 6 upload-channel tests (large-file uploads, temp-file cleanup, streaming)

@@ -693,6 +693,29 @@ describe("页面渲染与 i18n", () => {
 		expect(res.text).toContain("wrapSelection");
 	});
 
+	it("复制分享码有成功提示（toast + 专用文案）", async () => {
+		const create = await request(app)
+			.post("/api/whiteboards")
+			.set("Cookie", cookiesA)
+			.send({
+				name: "复制提示测试",
+				targetEmail: "wbb@test.com",
+				encryptedDek: "AA==",
+				memberEncryptedDek: "AA==",
+			});
+		const res = await request(app)
+			.get(`/whiteboards/${create.body.id}`)
+			.set("Cookie", cookiesA); // 分享码 code 元素仅对所有者渲染
+		expect(res.status).toBe(200);
+		// 公共函数支持消息参数并调用 toast
+		expect(res.text).toContain("function copyToClipboard(text, msg)");
+		expect(res.text).toContain("showSuccess(msg");
+		// 分享码复制点传入专用文案
+		expect(res.text).toContain("分享码已成功复制到剪贴板");
+		// 默认文案（非分享码复制场景）
+		expect(res.text).toContain("已复制到剪贴板");
+	});
+
 	it("非成员访问编辑器页重定向到列表", async () => {
 		const create = await request(app)
 			.post("/api/whiteboards")

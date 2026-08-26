@@ -113,12 +113,15 @@
         .then(() => { window.location.href = '/'; });
     }
 
-    function copyToClipboard(text) {
+    function copyToClipboard(text, msg) {
       navigator.clipboard.writeText(text).then(() => {
-        const btn = event.target;
-        const orig = btn.textContent;
-        btn.textContent = '<%= t('common.copied').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>';
-        setTimeout(() => { btn.textContent = orig; }, 2000);
+        showSuccess(msg || '<%= t('common.copy_success').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>');
+        const btn = window.event && window.event.target;
+        if (btn && btn.tagName === 'BUTTON') {
+          const orig = btn.textContent;
+          btn.textContent = '<%= t('common.copied').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>';
+          setTimeout(() => { btn.textContent = orig; }, 2000);
+        }
       });
     }
 
