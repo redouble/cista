@@ -193,6 +193,8 @@ pm run build 增加 scripts/copy-assets.mjs 复制 EJS 视图到 dist/views；se
 
 | T-321 | 统一分享码兑换：合并 /shares/redeem 与 /whiteboards/join 两个兑换入口为单一页面；新增 POST /api/shares/resolve 自动识别分享码类型（文件分享/白板/碰撞歧义/无效），兑换页先 resolve 再分流（文件走下载解密流、白板走加入跳转）；/whiteboards/join 302 重定向到统一页；碰撞歧义码提供二选一；导航与白板列表入口文案统一为「兑换分享码」；i18n 中英 6 词条 | P1 | T-320 | M | ✅已完成（2026-08-25，resolve API + 统一兑换页 + 重定向，新增 8 用例，全套 216 通过）|
 
+| T-322 | 白板删除：DELETE /api/whiteboards/:id，仅所有者且仅已关闭状态可删除（活跃白板需先关闭）；外键 ON DELETE CASCADE 级联清空成员与密文更新记录；列表页已关闭白板显示删除按钮（二次确认）；附带修复 SQLite 驱动 bug：sql.js export() 会重置 PRAGMA foreign_keys 导致外键约束（含级联删除）在写后失效，修复为 persist 后重新开启 | P1 | T-320 | M | ✅已完成（2026-08-25，新增 5 用例，全套 221 通过）|
+
 ### M4 增长（提升付费转化）
 
 | 编号 | 任务 | 优先级 | 依赖 | 工作量 |

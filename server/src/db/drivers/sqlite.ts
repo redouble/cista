@@ -45,6 +45,9 @@ export class SqliteDriver implements DataAccess {
     const data = this.db.export();
     const buffer = Buffer.from(data);
     fs.writeFileSync(this.filePath, buffer);
+    // sql.js 的 export() 会将 PRAGMA foreign_keys 重置为 0，
+    // 导出后需重新开启，否则外键约束（含 ON DELETE CASCADE）失效
+    this.db.run('PRAGMA foreign_keys=ON');
   }
 
   async close(): Promise<void> {

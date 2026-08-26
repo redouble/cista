@@ -7,6 +7,7 @@
  * 5. state 接口：成员校验、按序返回加密更新
  * 6. 添加成员：仅所有者、重复成员 409、成员上限
  * 7. 关闭白板：仅所有者、关闭后拒绝访问
+ * 8. 删除白板：仅所有者、仅已关闭状态、级联清空成员与密文更新
  * 8. WebSocket：无鉴权拒绝、非成员拒绝、密文转发、关闭广播
  * 9. 页面渲染 + i18n 词条
  */
@@ -377,6 +378,100 @@ describe("添加成员与关闭白板", () => {
 			.set("Cookie", cookiesA);
 		expect(detail.status).toBe(404);
 	});
+});
+
+describe("删除白板", () => {
+        let delWbId = "";
+        let delCode = "";
+
+        beforeAll(async () => {
+                const res = await request(app)
+                        .post("/api/whiteboards")
+                        .set("Cookie", cookiesA)
+                        .send({
+                                name: "待删除白板",
+                                targetEmail: "wbb@test.com",
+                                encryptedDek: Buffer.from("dekA").toString("base64"),
+                                memberEncryptedDek: Buffer.from("dekB").toString("base64"),
+                        });
+                delWbId = res.body.id;
+                delCode = res.body.code;
+        });
+
+        it("未登录删除返回 401", async () => {
+                const res = await request(app).delete(`/api/whiteboards/${delWbId}`);
+                expect(res.status).toBe(401);
+        });
+
+        it("非所有者删除返回 403", async () => {
+                const res = await request(app)
+                        .delete(`/api/whiteboards/${delWbId}`)
+                        .set("Cookie", cookiesB);
+                expect(res.status).toBe(403);
+        });
+
+        it("活跃白板不可删除（需先关闭）返回 400", async () => {
+                const res = await request(app)
+                        .delete(`/api/whiteboards/${delWbId}`)
+                        .set("Cookie", cookiesA);
+                expect(res.status).toBe(400);
+        });
+
+        it("删除不存在的白板返回 404", async () => {
+                const res = await request(app)
+                        .delete(`/api/whiteboards/${uuidv4()}`)
+                        .set("Cookie", cookiesA);
+                expect(res.status).toBe(404);
+        });
+
+        it("所有者删除已关闭白板成功：详情 404、兑换失效、成员与密文更新级联清空", async () => {
+                // 先写入一条密文更新记录，验证级联删除
+                await dbRun(
+                        "INSERT INTO whiteboard_updates (whiteboard_id, encrypted_update, created_by, created_at) VALUES (?, ?, ?, ?)",
+                        [delWbId, Buffer.from("ct"), "test-user", new Date().toISOString()],
+                );
+
+                // 先关闭白板（删除仅允许已关闭状态）
+                const close = await request(app)
+                        .post(`/api/whiteboards/${delWbId}/close`)
+                        .set("Cookie", cookiesA);
+                expect(close.status).toBe(200);
+
+                const res = await request(app)
+                        .delete(`/api/whiteboards/${delWbId}`)
+                        .set("Cookie", cookiesA);
+                expect(res.status).toBe(200);
+                expect(res.body.success).toBe(true);
+
+                // 白板本体已删除
+                const wb = await dbGet("SELECT id FROM whiteboards WHERE id = ?", [delWbId]);
+                expect(wb).toBeUndefined();
+
+                // 详情 404
+                const detail = await request(app)
+                        .get(`/api/whiteboards/${delWbId}`)
+                        .set("Cookie", cookiesA);
+                expect(detail.status).toBe(404);
+
+                // 兑换码失效
+                const join = await request(app)
+                        .post("/api/whiteboards/join")
+                        .set("Cookie", cookiesB)
+                        .send({ code: delCode });
+                expect(join.status).toBe(404);
+
+                // 级联清空成员与密文更新
+                const members = await dbAll("SELECT * FROM whiteboard_members WHERE whiteboard_id = ?", [delWbId]);
+                expect(members.length).toBe(0);
+                const updates = await dbAll("SELECT * FROM whiteboard_updates WHERE whiteboard_id = ?", [delWbId]);
+                expect(updates.length).toBe(0);
+
+                // 列表中不再出现
+                const list = await request(app)
+                        .get("/api/whiteboards/mine")
+                        .set("Cookie", cookiesA);
+                expect(JSON.stringify(list.body)).not.toContain(delWbId);
+        });
 });
 
 describe("WebSocket 实时通道", () => {

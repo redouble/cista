@@ -62,6 +62,8 @@
     open: '<%= t("whiteboard.open").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
     close: '<%= t("whiteboard.close").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
     closeConfirm: '<%= t("whiteboard.close_confirm").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    del: '<%= t("whiteboard.delete").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    deleteConfirm: '<%= t("whiteboard.delete_confirm").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
     shareCode: '<%= t("whiteboard.share_code").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
     recipientNoKey: '<%= t("whiteboard.recipient_no_key").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
     members: '<%= t("whiteboard.members").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
@@ -97,11 +99,27 @@
             ${w.isOwner && w.code ? `<button onclick="copyToClipboard('${esc(w.code)}')" class="text-blue-600 dark:text-blue-400 text-sm hover:underline">${'<%= t("common.copy").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>'}</button>` : ''}
             ${w.isActive ? `<a href="/whiteboards/${w.id}" class="bg-blue-600 dark:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-blue-700 dark:hover:bg-blue-600 transition">${MSG.open}</a>` : ''}
             ${w.isOwner && w.isActive ? `<button onclick="closeBoard('${w.id}')" class="text-red-600 dark:text-red-400 text-sm hover:underline">${MSG.close}</button>` : ''}
+            ${w.isOwner && !w.isActive ? `<button onclick="deleteBoard('${w.id}')" class="text-red-600 dark:text-red-400 text-sm hover:underline ml-2">${MSG.del}</button>` : ''}
           </div>
         </div>
       `).join('');
     } catch (e) {
       showError(e.message);
+    }
+  }
+
+  async function deleteBoard(id) {
+    if (!confirm(MSG.deleteConfirm)) return;
+    try {
+      const res = await fetch('/api/whiteboards/' + id, { method: 'DELETE' });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Delete failed');
+        return;
+      }
+      loadBoards();
+    } catch (e) {
+      alert(e.message);
     }
   }
 

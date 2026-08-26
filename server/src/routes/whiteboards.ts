@@ -349,3 +349,29 @@ whiteboardsRouter.post(
 		res.json({ success: true });
 	},
 );
+
+// DELETE /api/whiteboards/:id — 所有者删除已关闭的白板（级联删除成员与密文更新记录）
+whiteboardsRouter.delete(
+    "/:id",
+    authMiddleware,
+    async (req: Request, res: Response) => {
+        const wb = await dbGet("SELECT * FROM whiteboards WHERE id = ?", [
+            req.params.id,
+        ]);
+        if (!wb) return res.status(404).json({ error: "Whiteboard not found" });
+        if (wb.owner_id !== req.user!.id) {
+            return res
+                .status(403)
+                .json({ error: "Only the owner can delete the whiteboard" });
+        }
+        if (wb.is_active) {
+            return res.status(400).json({
+                error: "Whiteboard must be closed before it can be deleted",
+            });
+        }
+        // 外键 ON DELETE CASCADE：whiteboard_members / whiteboard_updates 一并删除
+        await dbRun("DELETE FROM whiteboards WHERE id = ?", [wb.id]);
+        notifyWhiteboardClosed(wb.id);
+        res.json({ success: true });
+    },
+);
