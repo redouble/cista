@@ -469,7 +469,7 @@ npm run dev
 
 ### 测试覆盖
 
-- **233 个测试**（SQLite）/ **233 个测试**（PostgreSQL 16）— 两种数据库双跑
+- **239 个测试**（SQLite）/ **239 个测试**（PostgreSQL 16）— 两种数据库双跑
 - 数据库操作 + 64 个 API 集成测试覆盖所有端点
 - 8 个存储契约测试（LocalStorage）+ 14 个（S3/MinIO）
 - 6 个大文件上传通道测试（大文件、临时文件清理、流式写入）
@@ -477,6 +477,7 @@ npm run dev
 - 10 个暗色主题测试（darkMode 配置、防闪烁初始化、切换按钮、dark: 变体渲染、i18n）
 - 19 个文件夹/文件操作测试（文件夹 CRUD、文件改名/移动/复制、folderId 上传、UI、i18n）
 - 10 个密钥匹配状态测试（个人设置页状态横幅、inspectKeyMatch/verifyKeyMatch、密码不离开本地、中英 i18n）
+- 6 个 keystore 运行时测试（真实 WebCrypto + 模拟 IndexedDB：生成→存储→验证匹配、密码错误、密钥不一致、旧版记录迁移）
 - 运行：`cd server && npm test` · PostgreSQL：`TEST_DB=postgres npm test` · S3：`TEST_STORAGE=s3 npm test`
 
 ---

@@ -475,7 +475,7 @@ npm run dev
 
 ### Test Coverage
 
-- **233 tests** (SQLite) / **233 tests** (PostgreSQL 16) — dual-run on both databases
+- **239 tests** (SQLite) / **239 tests** (PostgreSQL 16) — dual-run on both databases
 - Database operations + 64 API integration tests covering all endpoints
 - 8 storage contract tests (LocalStorage) + 14 with S3 (local MinIO)
 - 6 upload-channel tests (large-file uploads, temp-file cleanup, streaming)
@@ -483,6 +483,7 @@ npm run dev
 - 10 dark-theme tests (darkMode config, flash-free init, toggle button, dark: variants, i18n)
 - 19 folder/file-ops tests (folder CRUD, rename/move/copy, folderId upload, UI, i18n)
 - 10 key-match status tests (profile status banner, inspectKeyMatch/verifyKeyMatch, password never leaves the browser, zh/en i18n)
+- 6 keystore runtime tests (real WebCrypto + mocked IndexedDB: generate→store→verify match, wrong password, mismatch, legacy record migration)
 - Run: `cd server && npm test` · PostgreSQL: `TEST_DB=postgres npm test` · S3: `TEST_STORAGE=s3 npm test`
 
 ---

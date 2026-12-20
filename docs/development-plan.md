@@ -199,6 +199,7 @@ pm run build 增加 scripts/copy-assets.mjs 复制 EJS 视图到 dist/views；se
 
 | T-324 | 复制分享码成功提示：公共 copyToClipboard(text, msg) 增加 toast 通知（右上角，4s 自动消失），分享码场景（文件详情页/分享生成对话框/分享列表/白板列表/白板创建对话框/白板编辑器）传入专用文案"分享码已成功复制到剪贴板"，其余场景（指纹等）显示通用"已复制到剪贴板"；同时修复 footer.ejs 中硬编码 'Copied!' 未走 i18n 的问题，按钮文字变化仅对 BUTTON 元素生效 | P2 | T-320 | S | ✅已完成（2026-08-26，新增 1 用例，全套 223 通过）|
 | T-325 | 个人设置页密钥匹配状态：profile 顶部醒目状态横幅（未配置公钥/浏览器无私钥/待验证/匹配/不匹配/密码错误），CistaKeystore 新增 inspectKeyMatch（无需密码探测服务端公钥与本地记录线索）与 verifyKeyMatch（账户密码仅本地解密私钥 → 推导公钥指纹 → 与服务端账号公钥指纹精确比对，旧版通用槽位匹配时顺带迁移），不匹配时给出「导入密钥备份 / 重新生成密钥对」指引与旧文件无法解密的备份提醒；i18n 中英 29 词条 | P2 | T-313 | M | ✅已完成（2026-12-20，新增 10 用例，全套 233 通过）|
+| T-326 | 修复个人设置页「验证匹配」始终报错：fingerprintFromPkcs8 对由 pkcs8 导入的私钥 CryptoKey 调用 exportKey('spki', key) 抛 NotSupportedError（WebCrypto 不支持导出私钥的 SPKI），异常被吞为 status='error' 显示「无法检查密钥匹配状态」；改为经 JWK 取回 n/e 重建公钥 CryptoKey 再导出 SPKI 还原 PEM 计算指纹（同时修复旧版记录迁移的同一隐患）；新增 keystore-runtime 真实 WebCrypto 运行时测试 6 用例 | P1 | T-325 | S | ✅已完成（2026-12-20，全套 239 通过）|
 
 ### M4 增长（提升付费转化）
 
