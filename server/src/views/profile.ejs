@@ -3,6 +3,48 @@
 <div class="max-w-2xl mx-auto px-4 py-8">
   <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-8"><%= t('nav.profile') %></h1>
 
+  <!-- Key Match Status Banner（账号与当前浏览器密钥是否匹配） -->
+  <section id="key-match-card"
+    data-state="loading"
+    data-has-server-key="<%= keyInfo ? 'true' : 'false' %>"
+    data-server-fingerprint="<%= keyInfo ? keyInfo.fingerprint : '' %>"
+    role="status" aria-live="polite"
+    class="mb-6 rounded-xl border-2 p-5 bg-gray-50 dark:bg-gray-800/60 border-gray-300 dark:border-gray-700/50">
+    <div class="flex items-start gap-4">
+      <div id="key-match-icon" class="text-3xl leading-none" aria-hidden="true">⏳</div>
+      <div class="flex-1 min-w-0">
+        <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"><%= t('key.match_title') %></p>
+        <h2 id="key-match-heading" class="text-xl font-bold mt-0.5 text-gray-900 dark:text-gray-100"><%= t('key.match_checking') %></h2>
+        <p id="key-match-desc" class="text-sm text-gray-600 dark:text-gray-300 mt-1"><%= t('key.match_checking_desc') %></p>
+        <p id="key-match-note" class="hidden text-xs text-gray-500 dark:text-gray-400 mt-1"></p>
+        <div id="key-match-fps" class="hidden mt-3 space-y-1 text-xs">
+          <div class="flex flex-wrap items-baseline gap-1">
+            <span class="text-gray-500 dark:text-gray-400 shrink-0"><%= t('key.match_local_fp') %>:</span>
+            <code id="key-match-local-fp" class="font-mono break-all text-gray-800 dark:text-gray-200"></code>
+          </div>
+          <div class="flex flex-wrap items-baseline gap-1">
+            <span class="text-gray-500 dark:text-gray-400 shrink-0"><%= t('key.match_server_fp') %>:</span>
+            <code id="key-match-server-fp" class="font-mono break-all text-gray-800 dark:text-gray-200"></code>
+          </div>
+        </div>
+        <div id="key-match-actions" class="mt-4 flex flex-wrap items-center gap-2">
+          <button id="key-match-verify-btn" type="button" class="hidden bg-blue-600 dark:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 dark:hover:bg-blue-600 transition disabled:opacity-50 disabled:cursor-not-allowed">
+            <%= t('key.match_verify') %>
+          </button>
+          <a id="key-match-generate-link" href="/keys/generate" class="hidden bg-blue-600 dark:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 dark:hover:bg-blue-600 transition">
+            <%= t('key.regenerate') %>
+          </a>
+          <a id="key-match-import-link" href="/keys/generate#import" class="hidden border border-gray-300 dark:border-gray-600/50 px-4 py-2 rounded-lg text-sm hover:bg-gray-100 dark:hover:bg-gray-700">
+            <%= t('key.match_import_backup') %>
+          </a>
+          <a id="key-match-upload-link" href="/keys/upload" class="hidden border border-gray-300 dark:border-gray-600/50 px-4 py-2 rounded-lg text-sm hover:bg-gray-100 dark:hover:bg-gray-700">
+            <%= t('key.match_upload_public_key') %>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <div class="space-y-6">
     <!-- Account Info -->
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border dark:border-gray-700/50 p-6">
@@ -160,6 +202,146 @@
       showError('<%= t('common.failed').replace(/\\/g, '\\\\').replace(/'/g, "\\'") %>: ' + err.message);
     }
   }
+
+  // ---- 密钥匹配状态（当前登录账号 vs 当前浏览器所存密钥） ----
+  (function () {
+    var TXT = {
+      checking: '<%= t("key.match_checking").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      checkingDesc: '<%= t("key.match_checking_desc").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      noServerKeyTitle: '<%= t("key.match_no_server_key_title").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      noServerKeyDesc: '<%= t("key.match_no_server_key_desc").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      noLocalTitle: '<%= t("key.match_no_local_title").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      noLocalDesc: '<%= t("key.match_no_local_desc").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      unverifiedOwnTitle: '<%= t("key.match_unverified_own_title").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      unverifiedOwnDesc: '<%= t("key.match_unverified_own_desc").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      unverifiedLegacyTitle: '<%= t("key.match_unverified_legacy_title").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      unverifiedLegacyDesc: '<%= t("key.match_unverified_legacy_desc").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      matchTitle: '<%= t("key.match_match_title").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      matchDesc: '<%= t("key.match_match_desc").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      verifiedOkNote: '<%= t("key.match_verified_ok_note").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      mismatchTitle: '<%= t("key.match_mismatch_title").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      mismatchDesc: '<%= t("key.match_mismatch_desc").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      mismatchNote: '<%= t("key.match_mismatch_note").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      wrongPasswordTitle: '<%= t("key.match_wrong_password_title").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      wrongPasswordDesc: '<%= t("key.match_wrong_password_desc").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      errorTitle: '<%= t("key.match_error_title").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      errorDesc: '<%= t("key.match_error_desc").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      verify: '<%= t("key.match_verify").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      verifying: '<%= t("key.match_verifying").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      passwordPrompt: '<%= t("key.match_password_prompt").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+      migratedNote: '<%= t("key.match_migrated_note").replace(/\\/g, "\\\\").replace(/'/g, "\\'") %>',
+    };
+
+    var STYLES = {
+      loading: { card: 'bg-gray-50 dark:bg-gray-800/60 border-gray-300 dark:border-gray-700/50', heading: 'text-gray-900 dark:text-gray-100' },
+      info: { card: 'bg-blue-50 dark:bg-blue-900/30 border-blue-400 dark:border-blue-800/50', heading: 'text-blue-900 dark:text-blue-200' },
+      warn: { card: 'bg-yellow-50 dark:bg-yellow-900/30 border-yellow-400 dark:border-yellow-700/60', heading: 'text-yellow-900 dark:text-yellow-200' },
+      success: { card: 'bg-green-50 dark:bg-green-900/30 border-green-500 dark:border-green-700/60', heading: 'text-green-900 dark:text-green-200' },
+      danger: { card: 'bg-red-50 dark:bg-red-900/30 border-red-500 dark:border-red-700/60', heading: 'text-red-900 dark:text-red-200' },
+    };
+
+    var STATES = {
+      loading: { tone: 'loading', icon: '⏳', title: TXT.checking, desc: TXT.checkingDesc },
+      no_server_key: { tone: 'warn', icon: '⚠️', title: TXT.noServerKeyTitle, desc: TXT.noServerKeyDesc, generate: true, upload: true },
+      no_local: { tone: 'danger', icon: '❌', title: TXT.noLocalTitle, desc: TXT.noLocalDesc, generate: true, import: true },
+      unverified_own: { tone: 'warn', icon: '🔐', title: TXT.unverifiedOwnTitle, desc: TXT.unverifiedOwnDesc, verify: true },
+      unverified_legacy: { tone: 'warn', icon: '🔐', title: TXT.unverifiedLegacyTitle, desc: TXT.unverifiedLegacyDesc, verify: true },
+      match: { tone: 'success', icon: '✅', title: TXT.matchTitle, desc: TXT.matchDesc, fps: true, note: TXT.verifiedOkNote },
+      mismatch: { tone: 'danger', icon: '❌', title: TXT.mismatchTitle, desc: TXT.mismatchDesc, fps: true, note: TXT.mismatchNote, generate: true, import: true },
+      wrong_password: { tone: 'danger', icon: '⚠️', title: TXT.wrongPasswordTitle, desc: TXT.wrongPasswordDesc, verify: true },
+      error: { tone: 'warn', icon: '⚠️', title: TXT.errorTitle, desc: TXT.errorDesc, verify: true },
+    };
+
+    function el(id) { return document.getElementById(id); }
+
+    function applyState(name, extra) {
+      var cfg = STATES[name] || STATES.error;
+      extra = extra || {};
+      var card = el('key-match-card');
+      if (!card) return;
+      var st = STYLES[cfg.tone] || STYLES.loading;
+      card.setAttribute('data-state', name);
+      card.className = 'mb-6 rounded-xl border-2 p-5 ' + st.card;
+      el('key-match-icon').textContent = cfg.icon;
+      var heading = el('key-match-heading');
+      heading.className = 'text-xl font-bold mt-0.5 ' + st.heading;
+      heading.textContent = cfg.title;
+      el('key-match-desc').textContent = cfg.desc;
+      var note = el('key-match-note');
+      var noteText = extra.note || cfg.note || '';
+      note.textContent = noteText;
+      note.classList.toggle('hidden', !noteText);
+      var fps = el('key-match-fps');
+      if (cfg.fps) {
+        el('key-match-local-fp').textContent = extra.localFp || '';
+        el('key-match-server-fp').textContent = extra.serverFp || '';
+        fps.classList.remove('hidden');
+      } else {
+        fps.classList.add('hidden');
+      }
+      el('key-match-verify-btn').classList.toggle('hidden', !cfg.verify);
+      el('key-match-generate-link').classList.toggle('hidden', !cfg.generate);
+      el('key-match-import-link').classList.toggle('hidden', !cfg.import);
+      el('key-match-upload-link').classList.toggle('hidden', !cfg.upload);
+    }
+
+    var busy = false;
+    async function verifyNow() {
+      if (busy || !window.CistaKeystore) return;
+      // 密码仅在本地用于解密私钥；promptPassword 为密文输入弹窗
+      var password = await promptPassword(TXT.passwordPrompt);
+      if (!password) return;
+      busy = true;
+      var btn = el('key-match-verify-btn');
+      btn.disabled = true;
+      btn.textContent = TXT.verifying;
+      try {
+        var r = await window.CistaKeystore.verifyKeyMatch(password);
+        if (r.status === 'match') {
+          applyState('match', {
+            localFp: r.localFingerprint,
+            serverFp: r.serverFingerprint,
+            note: r.migrated ? (TXT.migratedNote + ' ' + TXT.verifiedOkNote) : TXT.verifiedOkNote,
+          });
+        } else if (r.status === 'mismatch') {
+          applyState('mismatch', { localFp: r.localFingerprint, serverFp: r.serverFingerprint });
+        } else if (r.status === 'wrong_password') {
+          applyState('wrong_password');
+        } else if (r.status === 'not_found') {
+          applyState('no_local');
+        } else if (r.status === 'no_server_key') {
+          applyState('no_server_key');
+        } else {
+          applyState('error');
+        }
+      } catch (e) {
+        applyState('error');
+      } finally {
+        busy = false;
+        btn.disabled = false;
+        btn.textContent = TXT.verify;
+      }
+    }
+
+    async function initKeyMatch() {
+      if (!window.CistaKeystore) { applyState('error'); return; }
+      try {
+        var info = await window.CistaKeystore.inspectKeyMatch();
+        if (!info.server.ok) { applyState('error'); return; }
+        if (!info.server.hasKey) { applyState('no_server_key'); return; }
+        if (!info.local.present) { applyState('no_local'); return; }
+        applyState(info.local.source === 'legacy' ? 'unverified_legacy' : 'unverified_own');
+      } catch (e) {
+        applyState('error');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      var btn = el('key-match-verify-btn');
+      if (btn) btn.addEventListener('click', verifyNow);
+      initKeyMatch();
+    });
+  })();
 
 </script>
 

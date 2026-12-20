@@ -21,6 +21,8 @@ Cista is an open-source, self-hosted web application for secure end-to-end encry
 
 Generate RSA-4096 or RSA-2048 key pairs directly in your browser using the Web Crypto API. **No command line, no technical knowledge required.** Your private key never leaves your device. Private keys are stored in a per-account browser slot (`private-key:<userId>`), so multiple accounts sharing one browser never overwrite each other; legacy single-slot keys migrate automatically after fingerprint verification.
 
+The profile page displays prominently **whether the signed-in account matches the key stored in this browser**: states such as no public key / no private key in this browser / unverified are detected automatically; clicking **Verify Match** asks for your account password (used locally only, never sent to the server) to decrypt the local private key and compare its public key fingerprint with the account public key, clearly reporting **Match (no need to regenerate)** or **Mismatch (import a backup or regenerate)**.
+
 ### 🔒 End-to-End Encryption
 
 - **AES-256-GCM** encrypts each file with a unique random key (DEK)
@@ -473,13 +475,14 @@ npm run dev
 
 ### Test Coverage
 
-- **223 tests** (SQLite) / **223 tests** (PostgreSQL 16) — dual-run on both databases
+- **233 tests** (SQLite) / **233 tests** (PostgreSQL 16) — dual-run on both databases
 - Database operations + 64 API integration tests covering all endpoints
 - 8 storage contract tests (LocalStorage) + 14 with S3 (local MinIO)
 - 6 upload-channel tests (large-file uploads, temp-file cleanup, streaming)
 - 8 multi-file upload tests (multi-select/drag, queue UI, 100-file cap, batch upload, zh/en i18n)
 - 10 dark-theme tests (darkMode config, flash-free init, toggle button, dark: variants, i18n)
 - 19 folder/file-ops tests (folder CRUD, rename/move/copy, folderId upload, UI, i18n)
+- 10 key-match status tests (profile status banner, inspectKeyMatch/verifyKeyMatch, password never leaves the browser, zh/en i18n)
 - Run: `cd server && npm test` · PostgreSQL: `TEST_DB=postgres npm test` · S3: `TEST_STORAGE=s3 npm test`
 
 ---
