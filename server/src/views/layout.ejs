@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><%= t('app.name') %> - <%= t('app.tagline') %></title>
+  <%- include('partials/brand-head') %>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/htmx.org@1.9.10"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.5/dist/cdn.min.js"></script>
@@ -19,8 +20,9 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex justify-between h-16">
         <div class="flex items-center">
-          <a href="/dashboard" class="flex items-center gap-2">
-            <span class="text-2xl">📦</span>
+          <a href="/dashboard" class="flex items-center gap-2" title="<%= t('app.name') %>">
+            <img src="/static/brand-mark.png" alt="<%= t('app.name') %>" class="brand-logo h-8 w-auto dark:hidden">
+            <img src="/static/brand-mark-white.png" alt="<%= t('app.name') %>" class="brand-logo hidden h-8 w-auto dark:block">
             <span class="font-bold text-xl text-gray-900 dark:text-gray-100"><%= t('app.name') %></span>
           </a>
           <div class="hidden md:flex ml-10 space-x-4">

@@ -1,5 +1,9 @@
 # 🔒 Cista — Zero-Knowledge End-to-End Encrypted File Sharing
 
+<p align="center">
+  <img src="docs/images/logo-horizontal.png" alt="Cista Logo" width="420">
+</p>
+
 > **Lock it in a Cista. Only you hold the key.**
 >
 > **匣中剑气，唯你可启。**
@@ -61,6 +65,13 @@ Email-based registration and login (with email verification), password change wi
 - One-click light/dark theme toggle in the top bar, persisted in localStorage
 - Follows system preference by default; theme applied before render to avoid dark-mode flash
 - Full dark-mode coverage across all pages (forms, modals, toasts); borders use opacity modifiers to avoid harsh contrast in dark mode
+
+### 🎨 Branding & Site Icons
+
+- Full visual asset set (metallic blue #2D93E1): horizontal lockup, vertical lockup, mark, wordmark, mono versions, app icons and favicon
+- Header and hero use the interlocking-rings mark — metallic blue in light theme, pure white in dark theme
+- Complete icon coverage: `/favicon.ico` (16/32/48/64 multi-size), 16/32/48 PNG, `apple-touch-icon` (180), PWA manifest (192/512), `theme-color`
+- Social share card `og-image.png` (1200×630 on the brand dark background #0B1018) plus OG / Twitter Card metadata (titles follow zh/en i18n)
 
 ### 📝 Whiteboard Real-Time Collaboration (E2EE)
 
@@ -475,7 +486,7 @@ npm run dev
 
 ### Test Coverage
 
-- **239 tests** (SQLite) / **239 tests** (PostgreSQL 16) — dual-run on both databases
+- **252 tests** (SQLite) / **252 tests** (PostgreSQL 16) — dual-run on both databases
 - Database operations + 64 API integration tests covering all endpoints
 - 8 storage contract tests (LocalStorage) + 14 with S3 (local MinIO)
 - 6 upload-channel tests (large-file uploads, temp-file cleanup, streaming)
@@ -484,7 +495,28 @@ npm run dev
 - 19 folder/file-ops tests (folder CRUD, rename/move/copy, folderId upload, UI, i18n)
 - 10 key-match status tests (profile status banner, inspectKeyMatch/verifyKeyMatch, password never leaves the browser, zh/en i18n)
 - 6 keystore runtime tests (real WebCrypto + mocked IndexedDB: generate→store→verify match, wrong password, mismatch, legacy record migration)
+- 13 brand asset tests (favicon/app icon/mark files and dimensions, ICO/PNG magic bytes, webmanifest validation, brand asset HTTP endpoints, header/hero/OG markup, zh/en i18n)
 - Run: `cd server && npm test` · PostgreSQL: `TEST_DB=postgres npm test` · S3: `TEST_STORAGE=s3 npm test`
+
+### Brand Assets (logo / icons)
+
+Every icon and brand image shipped by the site is derived from the Cista/密匣 logo asset pack and can be regenerated in one command:
+
+```bash
+# The source directory may be omitted — it defaults to the WSL-mounted Windows asset folder
+bash scripts/build-brand-assets.sh [asset-pack-dir]
+```
+
+| Output | Purpose |
+|---|---|
+| `server/public/favicon.ico`, `favicon-{16,32,48}.png` | Browser tab icons (multi-size) |
+| `server/public/apple-touch-icon.png` | iOS home-screen icon (180, opaque) |
+| `server/public/icon-{192,512}.png` | PWA manifest icons |
+| `server/public/brand-mark.png` / `brand-mark-white.png` | Header and hero mark (metallic blue / white for dark theme) |
+| `server/public/og-image.png` | Social share card (1200×630) |
+| `docs/images/logo-horizontal.png` | Horizontal wordmark used in the docs |
+
+Routing: `/favicon.ico` and `/apple-touch-icon.png` are served from the site root (where browsers request them by default); everything else is served from `/static/*`. The assets live under `server/`, so `deploy.sh` ships them with no extra nginx configuration.
 
 ---
 

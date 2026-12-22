@@ -1,5 +1,9 @@
 # 🔒 密匣 (Cista) — 零知识端到端加密文件共享系统
 
+<p align="center">
+  <img src="docs/images/logo-horizontal.png" alt="密匣 (Cista) Logo" width="420">
+</p>
+
 > **匣中剑气，唯你可启。**
 
 密匣是一个开源自托管 Web 应用，提供零知识端到端加密文件共享。文件在**上传前**就在您的浏览器中完成加密——服务器永远无法查看您的明文数据。
@@ -56,6 +60,13 @@
 - 顶栏一键切换浅色/暗色主题，选择持久化到浏览器（localStorage）
 - 默认跟随系统外观偏好，渲染前应用主题避免暗色闪屏
 - 全部页面（含表单控件、弹窗、Toast）完整暗色适配，边框采用透明度修饰避免暗色下对比过强
+
+### 🎨 品牌标识与站点图标
+
+- 全套视觉资产（金属蓝 #2D93E1 系）：横排主标志、竖排标志、图形标、字标、单色版、App 图标与 favicon
+- 页头与首屏使用双环互扣图形标，浅色用金属蓝版、暗色自动切换纯白版
+- 完整站点图标：`/favicon.ico`（16/32/48/64 多尺寸）、16/32/48 PNG、`apple-touch-icon`（180）、PWA manifest（192/512）、`theme-color`
+- 社交分享卡片 `og-image.png`（1200×630，深底 #0B1018）与 OG / Twitter Card 元信息（标题走中英 i18n）
 
 ### 📝 白板实时协作（端到端加密）
 
@@ -469,7 +480,7 @@ npm run dev
 
 ### 测试覆盖
 
-- **239 个测试**（SQLite）/ **239 个测试**（PostgreSQL 16）— 两种数据库双跑
+- **252 个测试**（SQLite）/ **252 个测试**（PostgreSQL 16）— 两种数据库双跑
 - 数据库操作 + 64 个 API 集成测试覆盖所有端点
 - 8 个存储契约测试（LocalStorage）+ 14 个（S3/MinIO）
 - 6 个大文件上传通道测试（大文件、临时文件清理、流式写入）
@@ -478,7 +489,28 @@ npm run dev
 - 19 个文件夹/文件操作测试（文件夹 CRUD、文件改名/移动/复制、folderId 上传、UI、i18n）
 - 10 个密钥匹配状态测试（个人设置页状态横幅、inspectKeyMatch/verifyKeyMatch、密码不离开本地、中英 i18n）
 - 6 个 keystore 运行时测试（真实 WebCrypto + 模拟 IndexedDB：生成→存储→验证匹配、密码错误、密钥不一致、旧版记录迁移）
+- 13 个品牌资源测试（favicon/App 图标/图形标文件与尺寸、ICO/PNG 魔数、webmanifest 校验、品牌资源 HTTP 端点、页头/首屏/OG 元信息渲染、中英 i18n）
 - 运行：`cd server && npm test` · PostgreSQL：`TEST_DB=postgres npm test` · S3：`TEST_STORAGE=s3 npm test`
+
+### 品牌资源（Logo / 图标）
+
+站点使用的图标与品牌图均由「密匣 Logo 素材包」派生，可通过脚本一键重新生成：
+
+```bash
+# 素材包目录可省略，默认读取 WSL 下的 Windows 素材目录
+bash scripts/build-brand-assets.sh [素材包目录]
+```
+
+| 输出文件 | 用途 |
+|---|---|
+| `server/public/favicon.ico`、`favicon-{16,32,48}.png` | 浏览器标签页图标（多尺寸） |
+| `server/public/apple-touch-icon.png` | iOS 主屏图标（180，不透明） |
+| `server/public/icon-{192,512}.png` | PWA manifest 图标 |
+| `server/public/brand-mark.png` / `brand-mark-white.png` | 页头与首屏图形标（金属蓝 / 暗色主题纯白） |
+| `server/public/og-image.png` | 社交分享卡片（1200×630） |
+| `docs/images/logo-horizontal.png` | 文档用横排主标志 |
+
+路由约定：`/favicon.ico`、`/apple-touch-icon.png` 挂在根路径（浏览器默认请求路径），其余资源经 `/static/*` 提供；图标与品牌资源随 `server/` 一起由 `deploy.sh` 同步上线，无需额外 nginx 配置。
 
 ---
 

@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express from "express";
+import path from "path";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import cors from "cors";
@@ -50,6 +51,29 @@ app.set("view options", { root: config.paths.views });
 // Static files
 const publicDir = config.paths.public;
 app.use("/static", express.static(publicDir));
+
+// 根级品牌图标：浏览器默认请求 /favicon.ico，iOS 添加到主屏会请求 /apple-touch-icon.png
+const BRAND_ROOT_FILES: Record<string, { file: string; type: string }> = {
+	"/favicon.ico": {
+		file: "favicon.ico",
+		type: "image/x-icon",
+	},
+	"/apple-touch-icon.png": {
+		file: "apple-touch-icon.png",
+		type: "image/png",
+	},
+	"/apple-touch-icon-precomposed.png": {
+		file: "apple-touch-icon.png",
+		type: "image/png",
+	},
+};
+for (const [route, { file, type }] of Object.entries(BRAND_ROOT_FILES)) {
+	app.get(route, (_req, res) => {
+		res.setHeader("Content-Type", type);
+		res.setHeader("Cache-Control", "public, max-age=604800");
+		res.sendFile(path.join(publicDir, file));
+	});
+}
 
 // API rate limiting
 app.use("/api", apiLimiter);

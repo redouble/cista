@@ -2,7 +2,10 @@
 
 <!-- Hero Section -->
 <div class="max-w-4xl mx-auto px-4 py-16 text-center">
-  <div class="text-6xl mb-6">📦</div>
+  <div class="flex justify-center mb-6">
+    <img src="/static/brand-mark.png" alt="<%= t('app.name') %>" class="brand-hero-logo h-24 w-auto dark:hidden">
+    <img src="/static/brand-mark-white.png" alt="<%= t('app.name') %>" class="brand-hero-logo hidden h-24 w-auto dark:block">
+  </div>
   <h1 class="text-5xl font-bold text-gray-900 dark:text-gray-100 mb-4"><%= t('app.name') %></h1>
   <p class="text-xl text-gray-600 dark:text-gray-400 mb-8"><%= t('app.tagline') %></p>
 

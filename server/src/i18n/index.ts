@@ -4,6 +4,7 @@ const translations: Record<string, Record<string, string>> = {
     // App
     'app.name': '密匣',
     'app.tagline': '匣中剑气，唯你可启。',
+    'meta.description': '密匣（Cista）——零知识端到端加密文件共享：文件在上传前就在浏览器中完成加密，服务器永远无法查看明文。',
     'app.dashboard': '仪表盘',
     'app.back_to_top': '返回顶部',
     'app.version': '版本',
@@ -431,6 +432,7 @@ const translations: Record<string, Record<string, string>> = {
     // App
     'app.name': 'Cista',
     'app.tagline': 'Lock it in a Cista. Only you hold the key.',
+    'meta.description': 'Cista — zero-knowledge, end-to-end encrypted file sharing. Files are encrypted in your browser before upload; the server never sees your plaintext.',
     'app.dashboard': 'Dashboard',
     'app.back_to_top': 'Back to top',
     'app.version': 'Version',

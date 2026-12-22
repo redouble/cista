@@ -5,7 +5,7 @@ import { authMiddleware, optionalAuth } from "../middleware/auth.js";
 import { getTranslations } from "../i18n/index.js";
 import { config } from "../config.js";
 
-const APP_VERSION = "0.1.0-alpha.24";
+const APP_VERSION = "0.1.0-alpha.25";
 
 export const pagesRouter = Router();
 
@@ -28,6 +28,8 @@ function renderWithI18n(
 		t: (key: string) => getTranslations(locale)[key] || key,
 		locale,
 		appVersion: APP_VERSION,
+		// 用于 og:image 等需要绝对地址的元信息
+		baseUrl: config.emailVerification.baseUrl,
 	});
 }
 
